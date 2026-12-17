@@ -52,6 +52,14 @@ jobs:
           SOFTWARE_GL: "1"
         run: python build.py prepare
 
+      - name: Record how the site connection failed (if it did)
+        if: failure()
+        run: |
+          for v in 4 6; do
+            r=$(curl -$v -sS -m 20 -o /dev/null -w "HTTP %{http_code} from %{remote_ip}" https://vishalviswan.pro/newton-reels/ 2>&1 | tr '\n' ' ')
+            echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
+          done
+
       - name: Hand the episode to the render machines
         if: steps.prepare.outputs.id != ''
         uses: actions/upload-artifact@v4

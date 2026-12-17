@@ -7,3 +7,4 @@ node_modules/
 episodes/*/out/
 episodes/*/stills/
 *.mp4
+episodes/*/audio/

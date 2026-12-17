@@ -193,8 +193,19 @@ def prepare():
         f.write(f"id={e['id']}\nfolder={os.path.basename(folder)}\n")
 
 
+def prune(folder):
+    """Removes older copies of the same Short (same entry, or same title from before .entry existed). The finish
+    machine starts from the repo, so the folders prepare replaced must be removed here too."""
+    folder, me = os.path.abspath(folder), entry_id(folder)
+    tail = re.sub(r"^ep\d+-", "-", os.path.basename(folder))
+    for f in episodes().values():
+        if os.path.abspath(f) != folder and (entry_id(f) == me or (not entry_id(f) and f.endswith(tail))):
+            print("Removing older copy", os.path.basename(f))
+            shutil.rmtree(f)
+
+
 def main(cmd, *a):
-    # prepare | piece <folder> <n> <i> | assemble <folder> <pieces> | finish <id> <folder> <pieces> | fail <id> <msg>
+    # prepare | piece <folder> <n> <i> | prune <folder> | assemble <folder> <pieces> | finish <id> <folder> <pieces> | fail <id> <msg>
     if cmd == "prepare":
         prepare()
     elif cmd == "piece":
@@ -204,6 +215,8 @@ def main(cmd, *a):
     elif cmd == "finish":
         e = entry(a[0])
         guarded(e, finish, e, os.path.abspath(a[1]), os.path.abspath(a[2]))
+    elif cmd == "prune":
+        prune(a[0])
     elif cmd == "fail":
         fail(entry(a[0]), a[1])
     else:

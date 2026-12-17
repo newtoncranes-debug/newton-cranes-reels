@@ -35,3 +35,21 @@ class Piece(unittest.TestCase):
             prev = round(end * 60)
         self.assertEqual(prev, 2370)
 
+
+
+class Prune(unittest.TestCase):
+    def test_removes_older_copies_only(self):
+        import os, tempfile
+        root = tempfile.mkdtemp()
+        def mk(name, entry=None):
+            os.makedirs(os.path.join(root, name))
+            if entry:
+                with open(os.path.join(root, name, ".entry"), "w") as f:
+                    f.write(entry)
+        mk("ep12-long-cross-travel"); mk("ep13-wire-rope"); mk("ep14-wire-rope"); mk("ep15-wire-rope", "e1"); mk("ep16-gearbox", "e2")
+        old, b.EPS = b.EPS, root
+        try:
+            b.prune(os.path.join(root, "ep15-wire-rope"))
+        finally:
+            b.EPS = old
+        self.assertEqual(sorted(os.listdir(root)), ["ep12-long-cross-travel", "ep15-wire-rope", "ep16-gearbox"])

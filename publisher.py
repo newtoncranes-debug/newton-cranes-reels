@@ -353,7 +353,9 @@ SITE = "https://vishalviswan.pro/newton-reels/api.php"
 
 
 def site(action, method="GET", **kw):
-    return http(method, f"{SITE}?a={action}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
+    # extra retries (~3.5 min): some GitHub machines briefly can't reach Hostinger, and a lost status update
+    # leaves the entry stuck
+    return http(method, f"{SITE}?a={action}", retries=5, headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
 
 
 def site_status(item, status, **extra):

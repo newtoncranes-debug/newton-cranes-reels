@@ -18,9 +18,6 @@ class Pick(unittest.TestCase):
         for s in ("ready", "approved", "publishing", "building"):
             self.assertIsNone(b.pick([e(s), e("queued")], NOW), s)
 
-    def test_retries_stale_build(self):
-        self.assertEqual(b.pick([e("queued", id="q"), e("building", 4, id="s")], NOW)["id"], "s")
-
     def test_slug(self):
         self.assertEqual(b.slug("What Is a Wire Rope Hoist?"), "what-is-a-wire-rope-hoist")
 

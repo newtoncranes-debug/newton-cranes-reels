@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import requests
 
@@ -20,7 +20,6 @@ from publisher import SITE, ApiError, notify, site
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
 BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
-STALE = timedelta(hours=3)                              # a "building" entry older than this was a crashed run
 CARD_EP = "title 'EPISODE {}', sub = the title, split over two lines if long; it goes over the 'Welcome to Episode …' line"
 CARD_PLAIN = ("no episode number this time: keep the card's place and style but show only the title (no 'EPISODE' line, "
               "nothing about episodes anywhere), over the line that introduces the topic")
@@ -55,10 +54,7 @@ def slug(topic):
 
 
 def pick(queue, now):
-    """The entry to build, or None. Stale 'building' entries are retried; anything else busy waits."""
-    for e in queue:
-        if e["status"] == "building" and now - datetime.fromisoformat(e["updated"]) > STALE:
-            return e
+    """The entry to build, or None. While one is in the pipeline the rest wait."""
     if any(e["status"] in BUSY for e in queue):
         return None
     return next((e for e in queue if e["status"] == "queued"), None)
@@ -180,6 +176,11 @@ def finish(e, folder, pieces):
 def prepare():
     """Step 1 of the build workflow. Writes id/folder to GITHUB_OUTPUT for the render and finish jobs."""
     queue = site("bot_list")
+    for o in (x for x in queue if x["status"] == "building"):
+        # builds never overlap (workflow concurrency), so a "building" entry here belongs to a run that died
+        # before it could report back (e.g. the site was unreachable from that machine)
+        fail(o, "the last build stopped before it could report back. Tap Build again to retry.")
+        o["status"] = "failed"
     e = pick(queue, datetime.now(timezone.utc))
     if not e:
         seen = ", ".join(f"{x['status']}: {x['topic'][:40]}" for x in queue) or "queue empty"

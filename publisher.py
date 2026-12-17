@@ -62,7 +62,7 @@ def parse_duration(iso):
 
 def http(method, url, retries=3, **kw):
     """Request with retry on network errors, 429 and 5xx. Returns parsed JSON."""
-    kw.setdefault("timeout", 120)
+    kw.setdefault("timeout", (15, 120))  # (connect, read): an unreachable host fails in seconds, not minutes
     r = None
     for i in range(retries):
         try:

@@ -57,6 +57,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: episode
+          include-hidden-files: true  # keeps .entry, which ties the folder to its site entry
           path: |
             episodes/${{ steps.prepare.outputs.folder }}/
             !episodes/**/node_modules/

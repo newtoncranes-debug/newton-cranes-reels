@@ -1,3 +1,4 @@
+import os
 import unittest
 
 import voice as v
@@ -38,3 +39,17 @@ class Trim(unittest.TestCase):
         out = array.array("h", v.trim(a.tobytes(), rate))
         self.assertEqual(out.count(5000), 2000)
         self.assertLess(len(out), 2000 + 700)  # only the short lead and tail pads are left
+
+
+class CutToScript(unittest.TestCase):
+    def test_cuts_spoken_preamble_and_shifts_times(self):
+        import tempfile, wave as wv
+        path = os.path.join(tempfile.mkdtemp(), "v.wav")
+        with wv.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(1000); w.writeframes(b"\x01\x00" * 20000)  # 20 s
+        words = [[["How", 12.0, 12.5], ["can", 12.5, 13.0]], [["Newton", 15.0, 16.0]]]
+        out, secs = v.cut_to_script(path, words, [("Say", 0.5, 1.0), ("How", 12.0, 12.5)])
+        self.assertEqual(out[0][0], ["How", 0.3, 0.8])
+        self.assertAlmostEqual(secs, 16.5 - 11.7, places=2)
+        with wv.open(path) as w:
+            self.assertEqual(w.getnframes(), 4800)

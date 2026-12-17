@@ -18,8 +18,7 @@ from publisher import ApiError, http
 
 TTS_MODEL = os.environ.get("TTS_MODEL", "gemini-3.8-flash-tts")
 TTS_VOICE = os.environ.get("TTS_VOICE", "Charon")
-STYLE = ("Read this script aloud in a friendly, warm and clear voice, like a helpful teacher explaining to a curious "
-         "student. Leave a short pause between lines. Say every word exactly as written.")
+STYLE = "Say in a friendly, warm and clear voice, like a helpful teacher:"  # Gemini's documented "Say …:" form
 TAIL = 1.5          # seconds of picture after the last word (end card)
 MIN_MATCH = 0.8     # share of script words the recording must contain, else the voice went off script
 
@@ -114,6 +113,29 @@ def align(lines, heard):
     return out
 
 
+def shift(words, t0):
+    return [[[w, round(a - t0, 2), round(b - t0, 2)] for w, a, b in ln] for ln in words]
+
+
+def cut_to_script(wav, words, heard, lead=0.3, tail=0.5):
+    """Cuts anything said before the first or after the last script word (Gemini sometimes speaks part of the
+    instruction first) and shifts the word times to match. Returns (words, seconds)."""
+    first, last = words[0][0][1], words[-1][-1][2]
+    with wave.open(wav, "rb") as w:
+        rate, params, pcm = w.getframerate(), w.getparams(), w.readframes(w.getnframes())
+    t0 = max(0.0, first - lead)
+    t1 = min(len(pcm) / 2 / rate, last + tail)
+    if t0 > 0.5:
+        extra = " ".join(h[0] for h in heard if h[2] <= first)
+        print(f"Cut {t0:.1f}s before the script" + (f" (heard: {extra[:200]})" if extra else ""))
+    else:
+        t0 = 0.0
+    with wave.open(wav, "wb") as w:
+        w.setparams(params)
+        w.writeframes(pcm[int(t0 * rate) * 2:int(t1 * rate) * 2])
+    return shift(words, t0), t1 - t0
+
+
 def main(script_path, ep):
     text = open(script_path, encoding="utf-8").read()
     lines = script_lines(text)
@@ -123,7 +145,9 @@ def main(script_path, ep):
         raise SystemExit("GEMINI_API_KEY is not set")
     secs = tts("\n".join(" ".join(ln) for ln in lines), key, wav)
     print(f"voiceover {secs:.1f}s ({TTS_MODEL}, {TTS_VOICE})")
-    words = align(lines, transcribe(wav))
+    heard = transcribe(wav)
+    words = align(lines, heard)
+    words, secs = cut_to_script(wav, words, heard)
     dur = round(secs + TAIL, 2)
     with open(os.path.join(ep, "tools", "words.json"), "w", encoding="utf-8") as f:
         json.dump(words, f)

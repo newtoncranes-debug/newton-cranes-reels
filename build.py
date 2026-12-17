@@ -72,13 +72,24 @@ def run(cmd, cwd, **kw):
         raise RuntimeError(f"{os.path.basename(cmd[0])} failed ({r.returncode}): {r.stderr.strip()[-400:]}")
 
 
+def scene(folder):
+    """The files Claude writes, to tell whether it changed anything."""
+    out = []
+    for name in ("src/main.js", "src/timeline.js"):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            out.append(f.read())
+    return out
+
+
 def build(e):
     """Returns (label, folder). label is the episode number shown in the video, or 0 for a Short without one."""
     eps = episodes()  # folder numbers are an internal counter; only the label is shown
     label = int(e.get("episode") or 0)
     mine = [n for n, f in eps.items() if entry_id(f) == e["id"]]
-    num = mine[0] if mine else max(eps) + 1
-    base = eps[max(n for n in eps if n != num)]  # the newest other Short is the starting point
+    if not mine:  # folders built before .entry reached the repo: match by title
+        mine = [n for n, f in eps.items() if not entry_id(f) and f.endswith("-" + slug(e["topic"]))]
+    num = min(mine) if mine else max(eps) + 1
+    base = eps[max(n for n in eps if n != num and n not in mine)]  # the newest other Short is the starting point
     for n in mine:
         shutil.rmtree(eps[n], ignore_errors=True)  # a rebuild starts clean
     folder = os.path.join(EPS, f"ep{num}-{slug(e['topic'])}")
@@ -97,8 +108,14 @@ def build(e):
         which=f"Episode {label}" if label else "no episode number", card=CARD_EP.format(label) if label else CARD_PLAIN,
         folder=os.path.basename(folder), base=os.path.basename(base), topic=e["topic"],
         description=e["description"], lines=lines, steps=e.get("steps") or "", note=e.get("note") or "")
-    run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
-         "--add-dir", EPS, "--max-turns", "150"], folder, timeout=90 * 60)
+    before = scene(folder)
+    r = subprocess.run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
+                        "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60,
+                       capture_output=True, text=True, errors="replace")
+    print(r.stdout, r.stderr, sep="\n", flush=True)
+    if r.returncode or scene(folder) == before:  # e.g. the Pro plan's usage limit: Claude answers but writes nothing
+        said = (r.stdout.strip() or r.stderr.strip())[-400:]
+        raise RuntimeError(f"Claude did not write the scene (exit {r.returncode}): {said or 'no output'}")
 
     run(["node", "tools/render.mjs", ".", "events"], folder)
     return label, folder

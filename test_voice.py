@@ -28,3 +28,13 @@ class Align(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Trim(unittest.TestCase):
+    def test_cuts_long_silence_keeps_speech(self):
+        import array
+        rate = 1000
+        a = array.array("h", [0] * 12000 + [5000] * 2000 + [0] * 3000)  # 12 s silence, 2 s "speech", 3 s silence
+        out = array.array("h", v.trim(a.tobytes(), rate))
+        self.assertEqual(out.count(5000), 2000)
+        self.assertLess(len(out), 2000 + 700)  # only the short lead and tail pads are left

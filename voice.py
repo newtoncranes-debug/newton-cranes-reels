@@ -5,6 +5,7 @@
 Writes <episode_dir>/audio/voiceover.wav, tools/words.json and src/words.js (the format src/timeline.js reads:
 CH[phrase][word] = [text, start, end]). One script line = one phrase. Needs GEMINI_API_KEY.
 """
+import array
 import base64
 import difflib
 import json
@@ -33,6 +34,16 @@ def script_lines(text):
     return lines
 
 
+def trim(pcm, rate, lead=0.25, tail=0.4, level=650):
+    """Cut the silence Gemini sometimes puts before or after the speech (it once left 12 s of it at the start)."""
+    a = array.array("h", pcm)
+    loud = [i for i in range(0, len(a), rate // 100) if max(map(abs, a[i:i + rate // 100]), default=0) > level]
+    if not loud:
+        return pcm
+    start, end = max(0, loud[0] - int(lead * rate)), min(len(a), loud[-1] + rate // 100 + int(tail * rate))
+    return a[start:end].tobytes()
+
+
 def tts(text, key, path):
     body = {"contents": [{"parts": [{"text": STYLE + "\n\n" + text}]}],
             "generationConfig": {"responseModalities": ["AUDIO"],
@@ -41,7 +52,7 @@ def tts(text, key, path):
              headers={"x-goog-api-key": key}, json=body, timeout=300)
     part = r["candidates"][0]["content"]["parts"][0]["inlineData"]  # 16-bit mono PCM, rate in the mime type
     rate = int(re.search(r"rate=(\d+)", part.get("mimeType", "")).group(1)) if "rate=" in part.get("mimeType", "") else 24000
-    pcm = base64.b64decode(part["data"])
+    pcm = trim(base64.b64decode(part["data"]), rate)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)

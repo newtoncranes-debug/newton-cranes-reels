@@ -1,0 +1,22 @@
+{
+  "graph_version": "v27.0",
+  "instagram_user_id": "17841435371381138",
+  "youtube_channel_id": "UCx4d1bhG4Ny0cFe9CPnagLg",
+  "drive_folders": {
+    "inbox": "14SUW-OzOH8YvUkuTw39vDYPbslYn8Bvb",
+    "published": "1wNxKdRhHhNAXZarfxoBEcHQrdk-WbYf7",
+    "failed": "1Eh4KPo_H2-bSk2-XTrF4MfLhHiCMzqO_"
+  },
+  "hashtags": ["#NewtonCranes", "#EOTCrane", "#CraneManufacturing", "#IndustrialEngineering", "#MaterialHandling"],
+  "keyword_hashtags": {
+    "hoist": "#ElectricHoist",
+    "wire rope": "#WireRopeHoist",
+    "gantry": "#GantryCrane",
+    "double girder": "#DoubleGirderCrane",
+    "single girder": "#SingleGirderCrane",
+    "jib": "#JibCrane",
+    "overhead": "#OverheadCrane",
+    "safety": "#CraneSafety"
+  },
+  "max_hashtags": 8
+}

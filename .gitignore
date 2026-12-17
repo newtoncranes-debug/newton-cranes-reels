@@ -1,0 +1,5 @@
+# never commit keys
+*service-account*.json
+*.key.json
+.env
+__pycache__/

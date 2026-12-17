@@ -1,0 +1,488 @@
+"""Newton Cranes: publish videos from a Google Drive folder as Instagram Reels at 07:00 and 19:00 IST.
+
+Runs on GitHub Actions twice a day (see .github/workflows/publish.yml). One video per run.
+The queue and history live in state.json, which the workflow commits back after each run.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
+SLOTS = [(7, 0), (19, 0)]
+ROOT = os.path.dirname(os.path.abspath(__file__))
+STATE_PATH = os.path.join(ROOT, "state.json")
+DRIVE = "https://www.googleapis.com/drive/v3"
+YT = "https://www.googleapis.com/youtube/v3"
+DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
+MAX_ATTEMPTS = 3          # failed slots before a video is moved to Failed/
+FALLBACK_AFTER = timedelta(hours=24)  # wait this long for a YouTube match before using the filename as caption
+
+
+class ApiError(Exception):
+    pass
+
+
+class BadVideo(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- small helpers
+
+def now():
+    return datetime.now(IST)
+
+
+def parse_time(s):
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def norm(s):
+    s = re.sub(r"#\w+", "", s or "")
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+def parse_duration(iso):
+    """YouTube ISO-8601 duration (PT1M5S) -> seconds."""
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", iso)
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + s
+
+
+def http(method, url, retries=3, **kw):
+    """Request with retry on network errors, 429 and 5xx. Returns parsed JSON."""
+    kw.setdefault("timeout", 120)
+    r = None
+    for i in range(retries):
+        try:
+            r = requests.request(method, url, **kw)
+            if r.status_code < 500 and r.status_code != 429:
+                break
+        except requests.RequestException:
+            if i == retries - 1:
+                raise
+        if i < retries - 1:
+            time.sleep(5 * 3 ** i)
+    if not r.ok:  # query string stripped so keys/tokens never reach logs
+        raise ApiError(f"{method} {url.split('?')[0]} -> {r.status_code}: {r.text[:500]}")
+    return r.json() if r.content else {}
+
+
+_notified_error = False
+
+
+def notify(text, error=False):
+    global _notified_error
+    _notified_error |= error
+    text = ("[DRY RUN] " if DRY_RUN else "") + ("❌ " if error else "") + text
+    print("NOTIFY:", text)
+    tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if tok and chat:
+        try:
+            requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
+                          data={"chat_id": chat, "text": text, "disable_web_page_preview": "true"}, timeout=30)
+        except requests.RequestException as e:
+            print("Telegram failed:", e)
+
+
+def notify_once(item, key, text, error=False):
+    """Avoid repeating the same warning every run."""
+    sent = item.setdefault("notes_sent", [])
+    if key not in sent:
+        sent.append(key)
+        notify(text, error)
+
+
+# ---------------------------------------------------------------- captions
+
+SPAM = re.compile(r"https?://|www\.|subscribe|like (and|&) share|hit the bell|follow us|comment below|^\s*\d{1,2}:\d{2}",
+                  re.I)
+
+
+def build_caption(title, description, cfg):
+    title = re.sub(r"\s+", " ", re.sub(r"#\w+", "", title)).strip()
+    para = ""
+    for block in re.split(r"\n\s*\n", description or ""):
+        text = " ".join(l for l in block.splitlines() if not SPAM.search(l))
+        text = re.sub(r"\s+", " ", re.sub(r"#\w+", "", text)).strip()
+        if len(text) >= 20 and norm(text) != norm(title):
+            para = text
+            break
+    if len(para) > 300:
+        cut = para[:300]
+        end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        para = cut[:end + 1] if end > 100 else cut.rsplit(" ", 1)[0] + "…"
+    haystack = f"{title} {description}".lower()
+    tags = list(cfg["hashtags"]) + [t for k, t in cfg["keyword_hashtags"].items() if k in haystack]
+    tags = list(dict.fromkeys(tags))[:min(cfg["max_hashtags"], 30)]
+    return "\n\n".join(p for p in (title, para, " ".join(tags)) if p)[:2200]
+
+
+# ---------------------------------------------------------------- matching Drive file <-> YouTube video
+
+def match(item, videos, used):
+    """Returns (video, None) or (None, reason why not)."""
+    free = [v for v in videos if v["id"] not in used]
+    stem = norm(os.path.splitext(item["name"])[0])
+    by_name = [v for v in free if norm(v["title"]) == stem]
+    if len(by_name) == 1:
+        return by_name[0], None
+    if item.get("duration") is None:
+        return None, "Google Drive has not finished processing the video yet"
+    cands = [v for v in free if abs(v["duration"] - item["duration"]) <= 1.5]
+    if len(cands) == 1:
+        return cands[0], None
+    if not cands:
+        return None, "no YouTube video of the same length found"
+    created = parse_time(item["created"])
+    near = [v for v in cands if abs(parse_time(v["published"]) - created) <= timedelta(days=3)]
+    if len(near) == 1:
+        return near[0], None
+    return None, f"{len(cands)} YouTube videos have the same length; rename the file to the exact YouTube title"
+
+
+# ---------------------------------------------------------------- scheduling
+
+def slot_wait_seconds(t):
+    """Seconds until a slot that starts within the next 15 minutes; 0 means publish now."""
+    for day in (0, 1):
+        for h, m in SLOTS:
+            slot = (t + timedelta(days=day)).replace(hour=h, minute=m, second=0, microsecond=0)
+            if t <= slot <= t + timedelta(minutes=15):
+                return (slot - t).total_seconds()
+    return 0
+
+
+# ---------------------------------------------------------------- video checks
+
+def probe(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path],
+                         capture_output=True, text=True)
+    if out.returncode:
+        raise BadVideo("file is unreadable or corrupted: " + out.stderr[:300])
+    return json.loads(out.stdout)
+
+
+def fps_of(stream):
+    num, _, den = stream.get("avg_frame_rate", "0/1").partition("/")
+    return float(num) / float(den) if float(den or 0) else 0.0
+
+
+def problems(p):
+    """Instagram Reels spec issues that a re-encode fixes. Raises BadVideo for unfixable files."""
+    v = next((s for s in p.get("streams", []) if s.get("codec_type") == "video"), None)
+    a = next((s for s in p.get("streams", []) if s.get("codec_type") == "audio"), None)
+    fmt = p.get("format", {})
+    if not v:
+        raise BadVideo("file has no video stream")
+    dur = float(fmt.get("duration", 0))
+    if not 3 <= dur <= 900:
+        raise BadVideo(f"duration {dur:.1f}s is outside Instagram's 3 s–15 min range")
+    issues = []
+    if "mp4" not in fmt.get("format_name", "") and "mov" not in fmt.get("format_name", ""):
+        issues.append("container " + fmt.get("format_name", "?"))
+    if v.get("codec_name") not in ("h264", "hevc"):
+        issues.append("video codec " + str(v.get("codec_name")))
+    if v.get("pix_fmt") != "yuv420p":
+        issues.append("pixel format " + str(v.get("pix_fmt")))
+    if not 23 <= fps_of(v) <= 60:
+        issues.append(f"frame rate {fps_of(v):.2f}")
+    if int(v.get("width", 0)) > 1920:
+        issues.append(f"width {v.get('width')}")
+    if a and (a.get("codec_name") != "aac" or int(a.get("sample_rate", 0)) > 48000):
+        issues.append("audio " + str(a.get("codec_name")))
+    if int(fmt.get("size", 0)) > 300_000_000:
+        issues.append("file larger than 300 MB")
+    if int(fmt.get("bit_rate", 0)) > 25_000_000:
+        issues.append("bitrate above 25 Mbps")
+    return issues
+
+
+def ensure_compatible(path):
+    issues = problems(probe(path))
+    if not issues:
+        return path  # upload the original untouched
+    print("Re-encoding because:", ", ".join(issues))
+    fps = fps_of(next(s for s in probe(path)["streams"] if s["codec_type"] == "video"))
+    out = path + ".fixed.mp4"
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path, "-vf", "scale='min(1920,iw)':-2",
+           "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-maxrate", "20M", "-bufsize", "40M",
+           "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
+    if not 23 <= fps <= 60:
+        cmd += ["-r", "30"]
+    r = subprocess.run(cmd + [out], capture_output=True, text=True)
+    if r.returncode:
+        raise BadVideo("re-encode failed: " + r.stderr[:300])
+    left = problems(probe(out))
+    if left:
+        raise BadVideo("still incompatible after re-encode: " + ", ".join(left))
+    return out
+
+
+# ---------------------------------------------------------------- Google Drive
+
+class Drive:
+    def __init__(self, sa_json):
+        from google.auth.transport.requests import Request
+        from google.oauth2 import service_account
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(sa_json), scopes=["https://www.googleapis.com/auth/drive"])
+        creds.refresh(Request())
+        self.h = {"Authorization": f"Bearer {creds.token}"}
+
+    def list(self, folder):
+        files, page = [], None
+        while True:
+            d = http("GET", f"{DRIVE}/files", headers=self.h, params={
+                "q": f"'{folder}' in parents and trashed=false and mimeType contains 'video/'",
+                "fields": "nextPageToken,files(id,name,createdTime,md5Checksum,videoMediaMetadata(durationMillis))",
+                "pageSize": 100, "pageToken": page, "supportsAllDrives": True, "includeItemsFromAllDrives": True})
+            files += d.get("files", [])
+            page = d.get("nextPageToken")
+            if not page:
+                return files
+
+    def download(self, file_id, path):
+        with requests.get(f"{DRIVE}/files/{file_id}", headers=self.h, params={"alt": "media", "supportsAllDrives": True},
+                          stream=True, timeout=600) as r:
+            if not r.ok:
+                raise BadVideo(f"Drive download failed ({r.status_code})")
+            with open(path, "wb") as f:
+                for chunk in r.iter_content(1 << 20):
+                    f.write(chunk)
+
+    def move(self, file_id, src, dst):
+        if not DRY_RUN:
+            http("PATCH", f"{DRIVE}/files/{file_id}", headers=self.h,
+                 params={"addParents": dst, "removeParents": src, "supportsAllDrives": True})
+
+
+# ---------------------------------------------------------------- YouTube
+
+def youtube_uploads(key, channel_id, limit=1000):
+    ch = http("GET", f"{YT}/channels", params={"part": "contentDetails", "id": channel_id, "key": key})
+    if not ch.get("items"):
+        raise ApiError("YouTube channel not found; check youtube_channel_id in config.json")
+    playlist = ch["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    ids, page = [], None
+    while len(ids) < limit:
+        d = http("GET", f"{YT}/playlistItems", params={
+            "part": "contentDetails", "playlistId": playlist, "maxResults": 50, "pageToken": page, "key": key})
+        ids += [i["contentDetails"]["videoId"] for i in d.get("items", [])]
+        page = d.get("nextPageToken")
+        if not page:
+            break
+    videos = []
+    for i in range(0, len(ids), 50):
+        d = http("GET", f"{YT}/videos", params={"part": "snippet,contentDetails", "id": ",".join(ids[i:i + 50]), "key": key})
+        for v in d.get("items", []):
+            videos.append({"id": v["id"], "title": v["snippet"]["title"], "description": v["snippet"]["description"],
+                           "published": v["snippet"]["publishedAt"],
+                           "duration": parse_duration(v["contentDetails"]["duration"])})
+    return videos
+
+
+# ---------------------------------------------------------------- Instagram
+
+class Instagram:
+    def __init__(self, token, user_id, version):
+        self.tok, self.ig, self.g = token, user_id, f"https://graph.facebook.com/{version}"
+
+    def username(self):
+        return http("GET", f"{self.g}/{self.ig}", params={"fields": "username", "access_token": self.tok})["username"]
+
+    def recent_captions(self):
+        d = http("GET", f"{self.g}/{self.ig}/media", params={"fields": "caption", "limit": 50, "access_token": self.tok})
+        return [m.get("caption", "") for m in d.get("data", [])]
+
+    def upload(self, path, caption):
+        """Create a Reel container, upload the file, wait until Instagram finished processing. Returns container id."""
+        c = http("POST", f"{self.g}/{self.ig}/media", data={
+            "media_type": "REELS", "upload_type": "resumable", "caption": caption,
+            "share_to_feed": "true", "access_token": self.tok})
+        with open(path, "rb") as f:
+            data = f.read()
+        http("POST", c["uri"], data=data, timeout=900, headers={
+            "Authorization": f"OAuth {self.tok}", "offset": "0", "file_size": str(len(data))})
+        deadline = time.time() + 20 * 60
+        while time.time() < deadline:
+            s = http("GET", f"{self.g}/{c['id']}", params={"fields": "status_code,status", "access_token": self.tok})
+            if s.get("status_code") == "FINISHED":
+                return c["id"]
+            if s.get("status_code") in ("ERROR", "EXPIRED"):
+                raise ApiError("Instagram could not process the video: " + str(s.get("status")))
+            time.sleep(20)
+        raise ApiError("Instagram took longer than 20 minutes to process the video")
+
+    def publish(self, container_id):
+        m = http("POST", f"{self.g}/{self.ig}/media_publish", data={"creation_id": container_id, "access_token": self.tok})
+        link = http("GET", f"{self.g}/{m['id']}", params={"fields": "permalink", "access_token": self.tok})
+        return m["id"], link.get("permalink", "")
+
+
+# ---------------------------------------------------------------- main flow
+
+def load_state():
+    if os.path.exists(STATE_PATH):
+        with open(STATE_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+def save_state(state):
+    if DRY_RUN:
+        return
+    with open(STATE_PATH, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def sync(state, cfg, drive, inbox_files, videos):
+    """Add new Drive files to state, match them to YouTube videos and queue the ready ones."""
+    items, folders = state["videos"], cfg["drive_folders"]
+    by_id = {v["id"]: v for v in videos}
+    md5s = {i.get("md5") for i in items.values()}
+
+    for f in inbox_files:
+        dur = f.get("videoMediaMetadata", {}).get("durationMillis")
+        if f["id"] in items:
+            old = items[f["id"]]
+            if dur and old.get("duration") is None:
+                old["duration"] = int(dur) / 1000
+            if old["status"] == "failed":  # user moved it back from Failed/ to retry
+                old.update(status="waiting", attempts=0, notes_sent=[])
+            continue
+        item = {"name": f["name"], "created": f["createdTime"], "md5": f.get("md5Checksum"),
+                "duration": int(dur) / 1000 if dur else None, "status": "waiting", "attempts": 0}
+        items[f["id"]] = item
+        if item["md5"] and item["md5"] in md5s:
+            item["status"] = "duplicate"
+            drive.move(f["id"], folders["inbox"], folders["failed"])
+            notify(f"Skipped duplicate file '{f['name']}' (same file already in the queue or published). Moved to Failed.")
+        md5s.add(item["md5"])
+
+    used = {i["youtube_id"] for i in items.values() if i.get("youtube_id")}
+    for item in items.values():
+        if item["status"] != "waiting":
+            continue
+        video = by_id.get(item.get("youtube_id"))  # manual override typed into state.json
+        reason = None
+        if not video:
+            video, reason = match(item, videos, used)
+        if video:
+            used.add(video["id"])
+            item.update(status="queued", youtube_id=video["id"], title=video["title"], sort_key=video["published"],
+                        caption=build_caption(video["title"], video["description"], cfg))
+        elif now() - parse_time(item["created"]) > FALLBACK_AFTER:
+            title = re.sub(r"[_\-]+", " ", os.path.splitext(item["name"])[0])
+            item.update(status="queued", title=title, sort_key=item["created"], caption=build_caption(title, "", cfg))
+            notify_once(item, "fallback", f"'{item['name']}': {reason}. Queued with a caption made from the file name.")
+
+    # Remind about new YouTube Shorts whose original never reached Drive.
+    started = parse_time(state["started_at"])
+    for v in videos:
+        age = now() - parse_time(v["published"])
+        if (v["duration"] <= 180 and parse_time(v["published"]) > started and age > timedelta(hours=24)
+                and v["id"] not in used and v["id"] not in state["reminded"]):
+            state["reminded"].append(v["id"])
+            notify(f"YouTube Short '{v['title']}' has no file in the Drive Inbox yet. Upload the original MP4 to publish it.")
+
+
+def run(state, cfg):
+    folders = cfg["drive_folders"]
+    ig = Instagram(os.environ["IG_TOKEN"], cfg["instagram_user_id"], cfg["graph_version"])
+    try:
+        print("Instagram account:", ig.username())
+    except ApiError as e:
+        hint = ("The access token is invalid or expired. Generate a new System User token (SETUP.md step 3) "
+                "and update the IG_TOKEN secret." if '"code":190' in str(e).replace(" ", "")
+                else "Check the account is still Business/Creator and linked to the Facebook Page, and the token's permissions.")
+        notify(f"Instagram health check failed. {hint}\n{e}", error=True)
+        return
+
+    drive = Drive(os.environ["GDRIVE_SA_JSON"])
+    inbox = drive.list(folders["inbox"])
+    videos = youtube_uploads(os.environ["YT_API_KEY"], cfg["youtube_channel_id"])
+    sync(state, cfg, drive, inbox, videos)
+    save_state(state)
+
+    inbox_ids = {f["id"] for f in inbox}
+    ready = sorted(((fid, i) for fid, i in state["videos"].items() if i["status"] == "queued" and fid in inbox_ids),
+                   key=lambda x: x[1]["sort_key"])
+    print(f"{len(ready)} video(s) ready in queue")
+    if not ready:
+        return
+
+    captions = [norm(c) for c in ig.recent_captions()]
+    with tempfile.TemporaryDirectory() as tmp:
+        for fid, item in ready:
+            key = norm(item["title"])
+            if len(key) >= 8 and any(key in c for c in captions):
+                item["status"] = "published_manually"
+                drive.move(fid, folders["inbox"], folders["published"])
+                print(f"Already on Instagram, skipping: {item['title']}")
+                continue
+
+            try:
+                path = os.path.join(tmp, fid + os.path.splitext(item["name"])[1])
+                drive.download(fid, path)
+                path = ensure_compatible(path)
+            except BadVideo as e:
+                item.update(status="failed", last_error=str(e))
+                drive.move(fid, folders["inbox"], folders["failed"])
+                notify(f"'{item['name']}' cannot be published: {e}. Moved to Failed; the next video will be used.", error=True)
+                continue
+
+            try:
+                container = ig.upload(path, item["caption"])
+                wait = 0 if DRY_RUN else slot_wait_seconds(now())
+                if wait:
+                    print(f"Ready. Waiting {wait:.0f}s for the slot...")
+                    time.sleep(wait)
+                if DRY_RUN:
+                    notify(f"Would publish '{item['title']}' now. Upload test OK.\n\n{item['caption']}")
+                    return
+                media_id, link = ig.publish(container)
+            except (ApiError, requests.RequestException) as e:
+                item["attempts"] += 1
+                item["last_error"] = str(e)[:500]
+                if item["attempts"] >= MAX_ATTEMPTS:
+                    item["status"] = "failed"
+                    drive.move(fid, folders["inbox"], folders["failed"])
+                    notify(f"Gave up on '{item['title']}' after {MAX_ATTEMPTS} failed slots. Moved to Failed.\n{e}", error=True)
+                else:
+                    notify(f"Publishing '{item['title']}' failed (attempt {item['attempts']}/{MAX_ATTEMPTS}); "
+                           f"will retry next slot.\n{e}", error=True)
+                return
+
+            item.update(status="published", ig_media_id=media_id, permalink=link, published_at=now().isoformat())
+            drive.move(fid, folders["inbox"], folders["published"])
+            notify(f"✅ Published: {item['title']}\n{link}")
+            return
+
+
+def main():
+    with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as f:
+        cfg = json.load(f)
+    state = load_state()
+    state.setdefault("started_at", now().isoformat())
+    state.setdefault("videos", {})
+    state.setdefault("reminded", [])
+    try:
+        run(state, cfg)
+    except Exception as e:  # anything unexpected still gets reported
+        notify(f"Unexpected error: {type(e).__name__}: {str(e)[:500]}", error=True)
+        raise
+    finally:
+        save_state(state)
+    sys.exit(1 if _notified_error else 0)  # non-zero makes GitHub email you too
+
+
+if __name__ == "__main__":
+    main()

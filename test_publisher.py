@@ -1,0 +1,157 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+
+import publisher as p
+
+CFG = {"hashtags": ["#NewtonCranes", "#EOTCrane"], "keyword_hashtags": {"hoist": "#ElectricHoist"}, "max_hashtags": 8,
+       "drive_folders": {"inbox": "IN", "published": "PUB", "failed": "FAIL"}}
+
+
+def vid(id, title, dur, published="2026-12-10T10:00:00Z"):
+    return {"id": id, "title": title, "description": "", "published": published, "duration": dur}
+
+
+class FakeDrive:
+    def __init__(self):
+        self.moves = []
+
+    def move(self, fid, src, dst):
+        self.moves.append((fid, dst))
+
+
+class Helpers(unittest.TestCase):
+    def test_parse_duration(self):
+        self.assertEqual(p.parse_duration("PT1M5S"), 65)
+        self.assertEqual(p.parse_duration("PT59S"), 59)
+        self.assertEqual(p.parse_duration("PT1H"), 3600)
+        self.assertEqual(p.parse_duration("P0D"), 0)
+
+    def test_slot_wait(self):
+        at = lambda h, m: datetime(2026, 12, 17, h, m, tzinfo=p.IST)
+        self.assertEqual(p.slot_wait_seconds(at(6, 50)), 600)    # cron on time: wait for 07:00
+        self.assertEqual(p.slot_wait_seconds(at(7, 20)), 0)      # cron late: publish now
+        self.assertEqual(p.slot_wait_seconds(at(18, 55)), 300)
+        self.assertEqual(p.slot_wait_seconds(at(12, 0)), 0)      # manual run: publish now
+        self.assertEqual(p.slot_wait_seconds(at(23, 50)), 0)
+
+
+class Caption(unittest.TestCase):
+    def test_cleans_and_tags(self):
+        desc = ("How an EOT crane hoist lifts 10 tonnes safely in our workshop. Full engineering breakdown.\n"
+                "Subscribe for more!\nhttps://newtoncranes.example\n\n#shorts #crane")
+        c = p.build_caption("Inside a 10T Hoist #shorts", desc, CFG)
+        self.assertTrue(c.startswith("Inside a 10T Hoist\n\nHow an EOT crane"))
+        self.assertNotIn("http", c)
+        self.assertNotIn("Subscribe", c)
+        self.assertNotIn("#shorts", c)
+        self.assertTrue(c.endswith("#NewtonCranes #EOTCrane #ElectricHoist"))
+
+    def test_long_description_is_cut_at_sentence(self):
+        desc = "This is a sentence about crane girders. " * 20
+        para = p.build_caption("T", desc, CFG).split("\n\n")[1]
+        self.assertLessEqual(len(para), 300)
+        self.assertTrue(para.endswith("."))
+
+    def test_no_description(self):
+        self.assertEqual(p.build_caption("Crane test", "", CFG), "Crane test\n\n#NewtonCranes #EOTCrane")
+
+
+class Matching(unittest.TestCase):
+    item = {"name": "clip.mp4", "duration": 45.2, "created": "2026-12-10T12:00:00Z"}
+
+    def test_by_title(self):
+        v, _ = p.match({**self.item, "name": "Inside a 10T Hoist.mp4"}, [vid("a", "Inside a 10T Hoist #shorts", 9)], set())
+        self.assertEqual(v["id"], "a")
+
+    def test_by_duration(self):
+        v, _ = p.match(self.item, [vid("a", "x", 45), vid("b", "y", 30)], set())
+        self.assertEqual(v["id"], "a")
+
+    def test_used_video_not_matched_twice(self):
+        v, why = p.match(self.item, [vid("a", "x", 45)], {"a"})
+        self.assertIsNone(v)
+
+    def test_same_length_uses_date(self):
+        videos = [vid("old", "x", 45, "2025-01-01T00:00:00Z"), vid("new", "y", 45, "2026-12-10T08:00:00Z")]
+        v, _ = p.match(self.item, videos, set())
+        self.assertEqual(v["id"], "new")
+
+    def test_ambiguous_is_held(self):
+        videos = [vid("a", "x", 45), vid("b", "y", 45)]
+        v, why = p.match(self.item, videos, set())
+        self.assertIsNone(v)
+        self.assertIn("rename", why)
+
+    def test_drive_still_processing(self):
+        v, why = p.match({**self.item, "duration": None}, [vid("a", "x", 45)], set())
+        self.assertIsNone(v)
+
+
+class Sync(unittest.TestCase):
+    def setUp(self):
+        p.notify = lambda *a, **k: None
+        recent = (p.now() - timedelta(hours=1)).isoformat()
+        self.state = {"started_at": "2026-01-01T00:00:00+00:00", "videos": {}, "reminded": []}
+        self.files = [
+            {"id": "f1", "name": "a.mp4", "createdTime": recent, "md5Checksum": "m1", "videoMediaMetadata": {"durationMillis": "45000"}},
+            {"id": "f2", "name": "b.mp4", "createdTime": recent, "md5Checksum": "m2", "videoMediaMetadata": {"durationMillis": "30000"}},
+            {"id": "f3", "name": "a copy.mp4", "createdTime": recent, "md5Checksum": "m1"},
+            {"id": "f4", "name": "Nice Title.mp4", "createdTime": "2026-01-02T00:00:00Z", "md5Checksum": "m4",
+             "videoMediaMetadata": {"durationMillis": "99000"}},
+        ]
+        self.videos = [vid("y1", "First", 45, "2026-12-01T00:00:00Z"), vid("y2", "Second", 30, "2026-11-01T00:00:00Z")]
+
+    def test_queue_duplicates_and_fallback(self):
+        drive = FakeDrive()
+        p.sync(self.state, CFG, drive, self.files, self.videos)
+        v = self.state["videos"]
+        self.assertEqual((v["f1"]["status"], v["f1"]["youtube_id"]), ("queued", "y1"))
+        self.assertEqual((v["f2"]["status"], v["f2"]["youtube_id"]), ("queued", "y2"))
+        self.assertEqual(v["f3"]["status"], "duplicate")
+        self.assertIn(("f3", "FAIL"), drive.moves)
+        self.assertEqual(v["f4"]["status"], "queued")          # old, unmatched -> filename caption
+        self.assertTrue(v["f4"]["caption"].startswith("Nice Title"))
+        # re-running changes nothing and never queues a YouTube video twice
+        p.sync(self.state, CFG, drive, self.files, self.videos)
+        ids = [i.get("youtube_id") for i in v.values() if i.get("youtube_id")]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_recent_unmatched_waits(self):
+        p.sync(self.state, CFG, FakeDrive(), self.files[:2], [])
+        self.assertEqual(self.state["videos"]["f1"]["status"], "waiting")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class VideoCheck(unittest.TestCase):
+    def make(self, tmp, name, *args):
+        path = os.path.join(tmp, name)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=360x640:rate=30",
+                        "-f", "lavfi", "-i", "sine", "-t", "4", *args, path], check=True)
+        return path
+
+    def test_good_file_untouched_bad_file_fixed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good = self.make(tmp, "good.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac")
+            self.assertEqual(p.ensure_compatible(good), good)
+            bad = self.make(tmp, "bad.mkv", "-c:v", "mpeg4", "-r", "15", "-c:a", "libopus")
+            self.assertTrue(p.problems(p.probe(bad)))
+            fixed = p.ensure_compatible(bad)
+            self.assertEqual(p.problems(p.probe(fixed)), [])
+
+    def test_corrupt_and_too_short(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            junk = os.path.join(tmp, "junk.mp4")
+            with open(junk, "wb") as f:
+                f.write(b"not a video")
+            self.assertRaises(p.BadVideo, p.probe, junk)
+            short = os.path.join(tmp, "short.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc", "-t", "1", short], check=True)
+            self.assertRaises(p.BadVideo, p.problems, p.probe(short))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -59,7 +59,10 @@ def pick(queue, now):
 
 def run(cmd, cwd, **kw):
     print("$", " ".join(cmd)[:200], flush=True)
-    subprocess.run(cmd, cwd=cwd, check=True, **kw)
+    r = subprocess.run(cmd, cwd=cwd, stderr=subprocess.PIPE, text=True, errors="replace", **kw)
+    sys.stderr.write(r.stderr)
+    if r.returncode:  # the error text goes into the site note and the run page, not just the log
+        raise RuntimeError(f"{os.path.basename(cmd[0])} failed ({r.returncode}): {r.stderr.strip()[-400:]}")
 
 
 def build(e):
@@ -99,7 +102,10 @@ def piece(folder, n, i, fps=60):
 
 def assemble(folder, pieces):
     """Joins the rendered pieces, mixes the sound and encodes out/final.mp4."""
+    folder = os.path.abspath(folder)  # ffmpeg runs inside folder, so paths handed to it must not be relative
     files = sorted(f for f in os.listdir(pieces) if f.endswith(".mp4"))
+    if not files:
+        raise RuntimeError(f"no rendered pieces in {pieces}")
     os.makedirs(os.path.join(folder, "out"), exist_ok=True)
     lst = os.path.join(folder, "out", "pieces.txt")
     with open(lst, "w", encoding="utf-8") as f:
@@ -173,4 +179,9 @@ def main(cmd, *a):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    try:
+        main(*sys.argv[1:])
+    except Exception as ex:
+        if os.environ.get("GITHUB_ACTIONS"):  # annotations are readable on the run page without signing in
+            print(f"::error::{type(ex).__name__}: {ex}".replace("\n", "%0A")[:2000], flush=True)
+        raise

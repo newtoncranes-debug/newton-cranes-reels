@@ -383,6 +383,8 @@ def sync(state, cfg, drive, inbox_files, videos):
             title = re.sub(r"[_\-]+", " ", os.path.splitext(item["name"])[0])
             item.update(status="queued", title=title, sort_key=item["created"], caption=build_caption(title, "", cfg))
             notify_once(item, "fallback", f"'{item['name']}': {reason}. Queued with a caption made from the file name.")
+        else:
+            print(f"Waiting: '{item['name']}': {reason} (uses file name as caption after 24 h)")
 
     # Remind about new YouTube Shorts whose original never reached Drive.
     started = parse_time(state["started_at"])
@@ -409,6 +411,7 @@ def run(state, cfg):
     drive = Drive(os.environ["GDRIVE_SA_JSON"])
     inbox = drive.list(folders["inbox"])
     videos = youtube_uploads(os.environ["YT_API_KEY"], cfg["youtube_channel_id"])
+    print(f"Drive Inbox: {len(inbox)} video file(s) {[f['name'] for f in inbox]}; YouTube: {len(videos)} public upload(s)")
     sync(state, cfg, drive, inbox, videos)
     save_state(state)
 

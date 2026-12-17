@@ -5,7 +5,8 @@ name: Build Newton Reel
 # One video in the pipeline at a time.
 on:
   schedule:
-    - cron: "30 3 * * *"   # 09:00 IST
+    - cron: "*/30 * * * *"   # every 30 min: picks up new topics and "Build again" without anyone opening GitHub;
+                             # a check with nothing to build ends in under a minute
   workflow_dispatch:
 
 concurrency:

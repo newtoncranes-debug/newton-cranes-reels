@@ -167,9 +167,11 @@ def finish(e, folder, pieces):
 
 def prepare():
     """Step 1 of the build workflow. Writes id/folder to GITHUB_OUTPUT for the render and finish jobs."""
-    e = pick(site("bot_list"), datetime.now(timezone.utc))
+    queue = site("bot_list")
+    e = pick(queue, datetime.now(timezone.utc))
     if not e:
-        print("Nothing to build (queue empty, or a video is waiting for approval or publishing).")
+        seen = ", ".join(f"{x['status']}: {x['topic'][:40]}" for x in queue) or "queue empty"
+        print(f"::notice::Nothing to build ({seen})")  # shows on the run page
         return
     print("Building:", e["topic"])
     set_status(e, "building")

@@ -1,0 +1,73 @@
+name: Finish Newton Reel
+
+# Called by "Build Newton Reel": joins the rendered pieces, mixes the sound, uploads the preview to the site and
+# keeps the episode source. Safe to run again: it only reads the artifacts.
+on:
+  workflow_call:
+    inputs:
+      id: { type: string, required: true }
+      folder: { type: string, required: true }
+      render: { type: string, required: true }
+
+permissions:
+  contents: write
+
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      ID: ${{ inputs.id }}
+      FOLDER: episodes/${{ inputs.folder }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
+          ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
+          pip install -q -r requirements.txt numpy scipy soundfile soxr
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode
+          path: ${{ env.FOLDER }}
+
+      - name: Mark the entry failed if the render did not finish
+        if: inputs.render != 'success'
+        run: |
+          # keep the scene on a side branch so the failure can be reproduced on a PC (main stays clean)
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b debug/failed-build && git add -f "$FOLDER" && git commit -q -m "failed build $(date -u +%F' '%H:%M)" \
+            && git push -q -f origin debug/failed-build || true
+          python build.py fail "$ID" "The render did not finish (${{ inputs.render }}). Tap Build again to retry."
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: piece-*
+          path: pieces
+          merge-multiple: true
+
+      - name: Join, mix, upload the preview
+        run: python build.py finish "$ID" "$FOLDER" pieces
+
+      - name: Record how the site connection failed (if it did)
+        if: failure()
+        run: |
+          for v in 4 6; do
+            r=$(curl -$v -sS -m 20 -o /dev/null -w "HTTP %{http_code} from %{remote_ip}" https://vishalviswan.pro/newton-reels/ 2>&1 | tr '\n' ' ')
+            echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
+          done
+
+      - name: Keep the episode source (the next episode starts from it)
+        run: |
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add episodes
+          git diff --cached --quiet || (git commit -q -m "episode: $(date -u +%F)" && git pull -q --rebase && git push -q)

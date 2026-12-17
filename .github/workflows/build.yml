@@ -89,55 +89,34 @@ jobs:
       folder: ${{ needs.prepare.outputs.folder }}
       source: episode
 
+  # Joining and uploading needs the site. Some GitHub machines can't reach Hostinger, so if this fails it runs
+  # again on a fresh machine (up to 3 machines); the rendered pieces are reused, nothing is rendered twice.
   finish:
     needs: [prepare, render]
     if: always() && needs.prepare.outputs.id != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      ID: ${{ needs.prepare.outputs.id }}
-      FOLDER: episodes/${{ needs.prepare.outputs.folder }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: |
-          for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
-          ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
-          pip install -q -r requirements.txt numpy scipy soundfile soxr
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+    with:
+      id: ${{ needs.prepare.outputs.id }}
+      folder: ${{ needs.prepare.outputs.folder }}
+      render: ${{ needs.render.result }}
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: episode
-          path: ${{ env.FOLDER }}
+  finish-retry:
+    needs: [prepare, render, finish]
+    if: always() && needs.render.result == 'success' && needs.finish.result == 'failure'
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+    with:
+      id: ${{ needs.prepare.outputs.id }}
+      folder: ${{ needs.prepare.outputs.folder }}
+      render: success
 
-      - name: Mark the entry failed if the render did not finish
-        if: needs.render.result != 'success'
-        run: |
-          # keep the scene on a side branch so the failure can be reproduced on a PC (main stays clean)
-          git config user.name "reels-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -b debug/failed-build && git add -f "$FOLDER" && git commit -q -m "failed build $(date -u +%F' '%H:%M)" \
-            && git push -q -f origin debug/failed-build || true
-          python build.py fail "$ID" "The render did not finish (${{ needs.render.result }}). Tap Build again to retry."
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: piece-*
-          path: pieces
-          merge-multiple: true
-
-      - name: Join, mix, upload the preview
-        run: python build.py finish "$ID" "$FOLDER" pieces
-
-      - name: Keep the episode source (the next episode starts from it)
-        run: |
-          git config user.name "reels-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add episodes
-          git diff --cached --quiet || (git commit -q -m "episode: $(date -u +%F)" && git pull -q --rebase && git push -q)
+  finish-retry-2:
+    needs: [prepare, render, finish-retry]
+    if: always() && needs.render.result == 'success' && needs.finish-retry.result == 'failure'
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+    with:
+      id: ${{ needs.prepare.outputs.id }}
+      folder: ${{ needs.prepare.outputs.folder }}
+      render: success

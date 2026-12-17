@@ -22,7 +22,6 @@ jobs:
     outputs:
       id: ${{ steps.prepare.outputs.id }}
       folder: ${{ steps.prepare.outputs.folder }}
-      num: ${{ steps.prepare.outputs.num }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -118,7 +117,7 @@ jobs:
           merge-multiple: true
 
       - name: Join, mix, upload the preview
-        run: python build.py finish "$ID" "$FOLDER" "${{ needs.prepare.outputs.num }}" pieces
+        run: python build.py finish "$ID" "$FOLDER" pieces
 
       - name: Keep the episode source (the next episode starts from it)
         run: |

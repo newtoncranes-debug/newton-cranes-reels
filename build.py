@@ -22,6 +22,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
 BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
 STALE = timedelta(hours=3)                              # a "building" entry older than this was a crashed run
+CARD_EP = "title 'EPISODE {}', sub = the title, split over two lines if long; it goes over the 'Welcome to Episode …' line"
+CARD_PLAIN = ("no episode number this time: keep the card's place and style but show only the title (no 'EPISODE' line, "
+              "nothing about episodes anywhere), over the line that introduces the topic")
 CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:*)"
 
 
@@ -41,6 +44,15 @@ def episodes():
         if m and os.path.isdir(os.path.join(EPS, d)):
             out[int(m.group(1))] = os.path.join(EPS, d)
     return out
+
+
+def entry_id(folder):
+    """The site entry a folder was built for ('' for hand-made episodes)."""
+    try:
+        with open(os.path.join(folder, ".entry")) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
 
 
 def slug(topic):
@@ -66,14 +78,18 @@ def run(cmd, cwd, **kw):
 
 
 def build(e):
-    eps = episodes()
-    num = int(e.get("episode") or 0) or max(eps) + 1
-    base = eps[max(n for n in eps if n != num)]  # the newest other episode is the starting point
+    """Returns (label, folder). label is the episode number shown in the video, or 0 for a Short without one."""
+    eps = episodes()  # folder numbers are an internal counter; only the label is shown
+    label = int(e.get("episode") or 0)
+    mine = [n for n, f in eps.items() if entry_id(f) == e["id"]]
+    num = mine[0] if mine else max(eps) + 1
+    base = eps[max(n for n in eps if n != num)]  # the newest other Short is the starting point
+    for n in mine:
+        shutil.rmtree(eps[n], ignore_errors=True)  # a rebuild starts clean
     folder = os.path.join(EPS, f"ep{num}-{slug(e['topic'])}")
-    shutil.rmtree(folder, ignore_errors=True)    # a rebuild starts clean
-    for old in (f for n, f in eps.items() if n == num):
-        shutil.rmtree(old, ignore_errors=True)   # same number under an older title
-    shutil.copytree(base, folder, ignore=shutil.ignore_patterns("out", "stills", "node_modules", "audio", "events.json"))
+    shutil.copytree(base, folder, ignore=shutil.ignore_patterns("out", "stills", "node_modules", "audio", "events.json", ".entry"))
+    with open(os.path.join(folder, ".entry"), "w") as f:
+        f.write(e["id"])
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write(e["script"])
@@ -83,13 +99,14 @@ def build(e):
     from voice import script_lines
     lines = "\n".join(f"{i}: {' '.join(ws)}" for i, ws in enumerate(script_lines(e["script"])))
     prompt = open(os.path.join(EPS, "PROMPT.md"), encoding="utf-8").read().format(
-        episode=num, folder=os.path.basename(folder), base=os.path.basename(base), topic=e["topic"],
+        which=f"Episode {label}" if label else "no episode number", card=CARD_EP.format(label) if label else CARD_PLAIN,
+        folder=os.path.basename(folder), base=os.path.basename(base), topic=e["topic"],
         description=e["description"], lines=lines, steps=e.get("steps") or "", note=e.get("note") or "")
     run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
          "--add-dir", EPS, "--max-turns", "150"], folder, timeout=90 * 60)
 
     run(["node", "tools/render.mjs", ".", "events"], folder)
-    return num, folder
+    return label, folder
 
 
 def piece(folder, n, i, fps=60):
@@ -137,32 +154,32 @@ def guarded(e, fn, *a):
         raise
 
 
-def finish(e, folder, num, pieces):
+def finish(e, folder, pieces):
     final = assemble(folder, pieces)
     with open(final, "rb") as f:
         r = requests.post(f"{SITE}?a=bot_upload&id={e['id']}", data=f, timeout=600,
                           headers={"X-Reels-Token": os.environ["REELS_TOKEN"], "Content-Type": "video/mp4"})
     if not r.ok:
         raise ApiError(f"upload -> {r.status_code}: {r.text[:300]}")
-    set_status(e, "ready", episode=num, note="", preview_url=f"api.php?a=video&id={e['id']}")
-    notify(f"🎬 Episode {num} is ready for your approval: {e['topic']}\nhttps://vishalviswan.pro/newton-reels/")
+    set_status(e, "ready", note="", preview_url=f"api.php?a=video&id={e['id']}")
+    notify(f"🎬 Ready for your approval: {e['topic']}\nhttps://vishalviswan.pro/newton-reels/")
 
 
 def prepare():
-    """Step 1 of the build workflow. Writes id/folder/num to GITHUB_OUTPUT for the render and finish jobs."""
+    """Step 1 of the build workflow. Writes id/folder to GITHUB_OUTPUT for the render and finish jobs."""
     e = pick(site("bot_list"), datetime.now(timezone.utc))
     if not e:
         print("Nothing to build (queue empty, or a video is waiting for approval or publishing).")
         return
     print("Building:", e["topic"])
     set_status(e, "building")
-    num, folder = guarded(e, build, e)
+    _, folder = guarded(e, build, e)
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
-        f.write(f"id={e['id']}\nfolder={os.path.basename(folder)}\nnum={num}\n")
+        f.write(f"id={e['id']}\nfolder={os.path.basename(folder)}\n")
 
 
 def main(cmd, *a):
-    # prepare | piece <folder> <n> <i> | assemble <folder> <pieces> | finish <id> <folder> <num> <pieces> | fail <id> <msg>
+    # prepare | piece <folder> <n> <i> | assemble <folder> <pieces> | finish <id> <folder> <pieces> | fail <id> <msg>
     if cmd == "prepare":
         prepare()
     elif cmd == "piece":
@@ -171,7 +188,7 @@ def main(cmd, *a):
         assemble(*a)
     elif cmd == "finish":
         e = entry(a[0])
-        guarded(e, finish, e, os.path.abspath(a[1]), int(a[2]), os.path.abspath(a[3]))
+        guarded(e, finish, e, os.path.abspath(a[1]), os.path.abspath(a[2]))
     elif cmd == "fail":
         fail(entry(a[0]), a[1])
     else:

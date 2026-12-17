@@ -29,7 +29,7 @@ CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:
 
 
 def site(action, method="GET", **kw):
-    return http(method, f"{SITE}?a={action}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"]}, **kw)
+    return http(method, f"{SITE}?a={action}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
 
 
 def set_status(e, status, **extra):
@@ -158,7 +158,7 @@ def finish(e, folder, pieces):
     final = assemble(folder, pieces)
     with open(final, "rb") as f:
         r = requests.post(f"{SITE}?a=bot_upload&id={e['id']}", data=f, timeout=600,
-                          headers={"X-Reels-Token": os.environ["REELS_TOKEN"], "Content-Type": "video/mp4"})
+                          headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip(), "Content-Type": "video/mp4"})
     if not r.ok:
         raise ApiError(f"upload -> {r.status_code}: {r.text[:300]}")
     set_status(e, "ready", note="", preview_url=f"api.php?a=video&id={e['id']}")

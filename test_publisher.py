@@ -207,3 +207,12 @@ class NewtonReels(unittest.TestCase):
             p.site_status = old
         self.assertEqual(len(drive.moves), 1)
         self.assertEqual(calls, [("published", "https://youtube.com/shorts/Y")])
+
+    def test_instagram_failure_keeps_a_youtube_live_entry_published(self):
+        calls = []
+        old, p.site_status = p.site_status, lambda item, s, **kw: calls.append((s, kw["note"]))
+        try:
+            p.done(None, "site:e1", {"site_id": "e1", "youtube_id": "Y"}, None, "failed", note="token expired")
+        finally:
+            p.site_status = old
+        self.assertEqual(calls, [("published", "On YouTube. Instagram: token expired")])

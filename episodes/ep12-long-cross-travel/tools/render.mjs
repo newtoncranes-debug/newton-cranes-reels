@@ -2,8 +2,8 @@
 // node render.mjs <filmDir> stills <t> [t...] --out dir
 // node render.mjs <filmDir> video --fps 60 --workers 4 --out file.mp4 [--from a --to b]
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { spawn } from 'child_process';
-import { chromium } from 'playwright-core';
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+import { chromium } from 'playwright-core'; import { fileURLToPath } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)); // also right on Windows
 const args = process.argv.slice(2); const film = path.resolve(args[0]), mode = args[1];
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const W = 1080, H = 1920, Q = opt('--q', 'ssaa=1');

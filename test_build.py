@@ -23,3 +23,18 @@ class Pick(unittest.TestCase):
 
     def test_slug(self):
         self.assertEqual(b.slug("What Is a Wire Rope Hoist?"), "what-is-a-wire-rope-hoist")
+
+
+class Piece(unittest.TestCase):
+    def test_pieces_join_on_whole_frames(self):
+        import json, os, re, tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "events.json"), "w") as f:
+            json.dump({"dur": 39.5}, f)
+        prev = 0
+        for i in range(16):
+            start, end = map(float, re.findall(r"[\d.]+", b.piece(d, 16, i)))
+            self.assertEqual(round(start * 60), prev)  # starts where the last piece ended
+            prev = round(end * 60)
+        self.assertEqual(prev, 2370)
+

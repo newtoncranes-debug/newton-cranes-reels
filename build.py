@@ -1,9 +1,10 @@
 """Newton Reels build: the next queued topic on vishalviswan.pro -> voiceover -> Claude writes the 3D scene
 -> 60 fps render -> preview uploaded to the site for approval.
 
-Run once a day by .github/workflows/build.yml. Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN,
+Run once a day by .github/workflows/build.yml: prepare, then the render split over parallel jobs, then finish. Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN,
 and Chrome/ffmpeg/node on the machine. Publishing an approved video is a separate step.
 """
+import json
 import os
 import re
 import shutil
@@ -85,14 +86,53 @@ def build(e):
          "--add-dir", EPS, "--max-turns", "150"], folder, timeout=90 * 60)
 
     run(["node", "tools/render.mjs", ".", "events"], folder)
-    run(["node", "tools/render.mjs", ".", "video", "--fps", "60", "--workers", str(os.cpu_count() or 2),
-         "--out", "out/video.mp4"], folder)
+    return num, folder
+
+
+def piece(folder, n, i, fps=60):
+    """--from/--to seconds for piece i of n, cut on whole frames so the pieces join without gaps."""
+    with open(os.path.join(folder, "events.json"), encoding="utf-8") as f:
+        frames = round(json.load(f)["dur"] * fps)
+    a, b = frames * i // n, frames * (i + 1) // n
+    return f"--from {a / fps!r} --to {b / fps!r}"
+
+
+def assemble(folder, pieces):
+    """Joins the rendered pieces, mixes the sound and encodes out/final.mp4."""
+    files = sorted(f for f in os.listdir(pieces) if f.endswith(".mp4"))
+    os.makedirs(os.path.join(folder, "out"), exist_ok=True)
+    lst = os.path.join(folder, "out", "pieces.txt")
+    with open(lst, "w", encoding="utf-8") as f:
+        f.write("".join(f"file '{os.path.abspath(os.path.join(pieces, p))}'\n" for p in files))
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "out/video.mp4"], folder)
     run([sys.executable, "mix.py"], folder)
     final = os.path.join(folder, "out", "final.mp4")
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", "out/video.mp4", "-i", "out/mix.wav", "-af", "loudnorm=I=-14:TP=-1.5",
          "-ar", "48000", "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-c:a", "aac", "-b:a", "256k", "-shortest",
          "-movflags", "+faststart", final], folder)
+    return final
 
+
+def entry(id):
+    return next(e for e in site("bot_list") if e["id"] == id)
+
+
+def fail(e, msg):
+    msg = msg[:500]
+    set_status(e, "failed", note="Build failed: " + msg)
+    notify(f"Newton Reels build failed for '{e['topic']}': {msg}", error=True)
+
+
+def guarded(e, fn, *a):
+    try:
+        return fn(*a)
+    except Exception as ex:
+        fail(e, f"{type(ex).__name__}: {ex}")
+        raise
+
+
+def finish(e, folder, num, pieces):
+    final = assemble(folder, pieces)
     with open(final, "rb") as f:
         r = requests.post(f"{SITE}?a=bot_upload&id={e['id']}", data=f, timeout=600,
                           headers={"X-Reels-Token": os.environ["REELS_TOKEN"], "Content-Type": "video/mp4"})
@@ -102,21 +142,35 @@ def build(e):
     notify(f"🎬 Episode {num} is ready for your approval: {e['topic']}\nhttps://vishalviswan.pro/newton-reels/")
 
 
-def main():
+def prepare():
+    """Step 1 of the build workflow. Writes id/folder/num to GITHUB_OUTPUT for the render and finish jobs."""
     e = pick(site("bot_list"), datetime.now(timezone.utc))
     if not e:
         print("Nothing to build (queue empty, or a video is waiting for approval or publishing).")
         return
     print("Building:", e["topic"])
     set_status(e, "building")
-    try:
-        build(e)
-    except Exception as ex:
-        msg = f"{type(ex).__name__}: {ex}"[:500]
-        set_status(e, "failed", note="Build failed: " + msg)
-        notify(f"Newton Reels build failed for '{e['topic']}': {msg}", error=True)
-        raise
+    num, folder = guarded(e, build, e)
+    with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as f:
+        f.write(f"id={e['id']}\nfolder={os.path.basename(folder)}\nnum={num}\n")
+
+
+def main(cmd, *a):
+    # prepare | piece <folder> <n> <i> | assemble <folder> <pieces> | finish <id> <folder> <num> <pieces> | fail <id> <msg>
+    if cmd == "prepare":
+        prepare()
+    elif cmd == "piece":
+        print(piece(a[0], int(a[1]), int(a[2])))
+    elif cmd == "assemble":
+        assemble(*a)
+    elif cmd == "finish":
+        e = entry(a[0])
+        guarded(e, finish, e, os.path.abspath(a[1]), int(a[2]), os.path.abspath(a[3]))
+    elif cmd == "fail":
+        fail(entry(a[0]), a[1])
+    else:
+        sys.exit("unknown command " + cmd)
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:])

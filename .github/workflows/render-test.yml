@@ -1,46 +1,39 @@
 name: Render test (Episode 12, 60 fps)
 
-# Measures how long a full 60 fps render takes on GitHub's machines. Changes nothing.
+# Renders Episode 12 the way the daily build does (16 parallel pieces, then joined). Changes nothing.
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/render-test.yml"]
 
 jobs:
   render:
+    uses: ./.github/workflows/render.yml
+    with:
+      folder: ep12-long-cross-travel
+
+  join:
+    needs: render
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    defaults:
-      run:
-        working-directory: episodes/ep12-long-cross-travel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install
         run: |
-          echo "CPUs: $(nproc)"; free -g | head -2
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install -q numpy scipy soundfile soxr
-          cd tools && npm install --no-audit --no-fund
-      - name: Events
-        run: node tools/render.mjs . events
-        env: { CHROME: /usr/bin/google-chrome, SOFTWARE_GL: "1" }
-      - name: Render video (60 fps)
-        run: time node tools/render.mjs . video --fps 60 --workers $(nproc) --out out/video.mp4
-        env: { CHROME: /usr/bin/google-chrome, SOFTWARE_GL: "1" }
-      - name: Mix and encode
+          pip install -q -r requirements.txt numpy scipy soundfile soxr
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: piece-*
+          path: pieces
+          merge-multiple: true
+      - name: Join and mix
         run: |
-          time python mix.py
-          ffmpeg -loglevel error -i out/video.mp4 -i out/mix.wav -af loudnorm=I=-14:TP=-1.5 -ar 48000 \
-            -c:v libx264 -crf 19 -preset slow -c:a aac -b:a 256k -shortest -movflags +faststart out/ep12-test.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration -of compact out/ep12-test.mp4
+          python build.py assemble episodes/ep12-long-cross-travel pieces
+          ffprobe -v error -count_frames -show_entries stream=codec_name,r_frame_rate,nb_read_frames:format=duration -of compact episodes/ep12-long-cross-travel/out/final.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: ep12-test
-          path: episodes/ep12-long-cross-travel/out/ep12-test.mp4
+          path: episodes/ep12-long-cross-travel/out/final.mp4
           retention-days: 7

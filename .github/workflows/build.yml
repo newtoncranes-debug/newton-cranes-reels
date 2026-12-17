@@ -97,7 +97,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
+          ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
           pip install -q -r requirements.txt numpy scipy soundfile soxr
 
       - name: Mark the entry failed if the render did not finish

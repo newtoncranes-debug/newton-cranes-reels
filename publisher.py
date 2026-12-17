@@ -309,7 +309,18 @@ class Instagram:
         d = http("GET", f"{self.g}/{self.ig}/media", params={"fields": "caption", "limit": 50, "access_token": self.tok})
         return [m.get("caption", "") for m in d.get("data", [])]
 
-    def upload(self, path, caption):
+    def upload(self, path, caption, tries=3):
+        """Upload with fresh containers on failure: Meta's upload host fails intermittently (ProcessingFailedError)."""
+        for i in range(tries):
+            try:
+                return self._upload_once(path, caption)
+            except (ApiError, requests.RequestException) as e:
+                if i == tries - 1:
+                    raise
+                print(f"Upload attempt {i + 1} failed, retrying in {60 * (i + 1)}s: {str(e)[:200]}")
+                time.sleep(60 * (i + 1))
+
+    def _upload_once(self, path, caption):
         """Create a Reel container, upload the file, wait until Instagram finished processing. Returns container id."""
         c = http("POST", f"{self.g}/{self.ig}/media", data={
             "media_type": "REELS", "upload_type": "resumable", "caption": caption,

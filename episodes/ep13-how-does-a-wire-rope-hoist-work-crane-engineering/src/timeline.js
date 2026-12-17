@@ -19,7 +19,7 @@ CH.forEach((ws, c) => {
     if (left === 0 || (cur.length >= MAXW && left >= 2) || (punct && cur.length >= 3 && left >= 3)) { raw.push({ c, words: cur }); cur = []; }
   });
 });
-const NOBURN = new Set([9]);                                                // brand line is on the end card
+const NOBURN = new Set([9]);                                                      // brand line is on the end card
 export const GROUPS = raw.map((g, i) => {
   const next = raw[i + 1], nextStart = next ? next.words[0][1] : DUR;
   const t0 = g.words[0][1] - .06, t1 = Math.min(nextStart - .02, g.words[g.words.length - 1][2] + .8);
@@ -27,18 +27,18 @@ export const GROUPS = raw.map((g, i) => {
 });
 
 // ---- scene times (all from words) ----
-// phrases: 0 hook question (motor, drum, wire rope), 1 welcome to Episode 13 (title card), 2 meet the wire rope hoist, 3 motor, 4 gearbox,
-// 5 rope drum + wire rope, 6 pulley system + hook block, 7 drum rotates, hook up/down, 8 that's how, 9 brand
+// phrases: 0 hook question, 1 welcome (title card), 2 meet the hoist, 3 motor, 4 gearbox, 5 drum + wire rope, 6 pulley system + hook block,
+// 7 drum rotates / hook up or down, 8 that's how, 9 brand
 export const S = {
-  lift: Tw(0, 'lift'), tons: Tw(0, 'tons'), motor0: Tw(0, 'motor'), drum0: Tw(0, 'drum'), wire0: Tw(0, 'wire'), e0: E(0),
+  a0: T(0, 0), motor0: Tw(0, 'motor'), drum0: Tw(0, 'drum'), wire0: Tw(0, 'wire'), e0: E(0),
   welcome: T(1, 0), e1: E(1),
   meet: T(2, 0), hoist: Tw(2, 'hoist'), e2: E(2),
   first: T(3, 0), motor: Tw(3, 'motor'), rot: Tw(3, 'rotational'), e3: E(3),
-  gear: Tw(4, 'gearbox'), reduces: Tw(4, 'reduces'), speed: Tw(4, 'speed'), torque: Tw(4, 'torque'), e4: E(4),
-  drives: T(5, 0), drum: Tw(5, 'drum'), winds: Tw(5, 'winds'), unwinds: Tw(5, 'unwinds'), wire: Tw(5, 'wire'), rope: T(5, -1), e5: E(5),
-  passes: T(6, 0), pulley: Tw(6, 'pulley'), hookb: Tw(6, 'hook'), block: Tw(6, 'block'), e6: E(6),
-  asd: T(7, 0), rotates: Tw(7, 'rotates'), hook: Tw(7, 'hook'), up: Tw(7, 'up'), down: Tw(7, 'down'), lifting: Tw(7, 'lifting'), lowering: Tw(7, 'lowering'), load: Tw(7, 'load'), e7: E(7),
-  thats: T(8, 0), heavy: Tw(8, 'heavy'), e8: E(8),
+  gear: Tw(4, 'gearbox'), speed: Tw(4, 'speed'), torque: Tw(4, 'torque'), e4: E(4),
+  rdrum: Tw(5, 'rope'), winds: Tw(5, 'winds'), unwinds: Tw(5, 'unwinds'), wire: Tw(5, 'wire'), e5: E(5),
+  p6: T(6, 0), pulley: Tw(6, 'pulley'), hookb: Tw(6, 'hook'), e6: E(6),
+  p7: T(7, 0), drum7: Tw(7, 'drum'), hook7: Tw(7, 'hook'), up: Tw(7, 'up'), down: Tw(7, 'down'), lifting: Tw(7, 'lifting'), lowering: Tw(7, 'lowering'), load: Tw(7, 'load'), e7: E(7),
+  thats: T(8, 0), heavy: Tw(8, 'heavy'), poss: Tw(8, 'possible'), e8: E(8),
   brand: T(9, 0),
 };
 

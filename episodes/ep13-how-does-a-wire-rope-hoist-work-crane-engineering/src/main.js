@@ -1,6 +1,6 @@
-// How Does a Wire Rope Hoist Work? — vertical 1080x1920. Episode 13.
-// The picture is a pure function of t. Illustrative model: no real crane dimensions, speeds, ratios or loads are shown.
-// Crane, layout, overlay and subtitle code carried over from episode 12; adds an exploded hoist, a spinning motor/drum and a steel load on slings.
+// What Is the Difference Between Long Travel and Cross Travel? — vertical 1080x1920. Episode 12.
+// The picture is a pure function of t. Illustrative model: no real crane dimensions, speeds or travel distances are shown.
+// Crane, layout, overlay and subtitle code carried over from episode 11; adds a factory floor, a steel load and a top view.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -79,7 +79,7 @@ const brandTex = (ink, w = 2048, h = 140) => canvasTex(w, h, (g, W2, H2) => {
 });
 
 // ---------- factory floor: concrete slabs, painted walkways, a marked set-down zone under the steel load (illustrative) ----------
-const LX = -1.0, LZ = 0;                                  // steel load position on the floor
+const LX = -2, LZ = 0;                                      // steel load position on the floor (under the hook, hoist parked at x = -2)
 {
   const FW = 44, FL = 88, PX = 24;                          // floor size, canvas px per unit
   const tx = canvasTex(FW * PX, FL * PX, (g, w, h) => {
@@ -150,6 +150,7 @@ const ZD = 0;                                      // the bridge is built at z =
 const ETB = RY + .1, ETT = RY + .78;               // end truck bottom / top
 const GZ = .82, GBOT = ETT, GTOP = ETT + 1.1, TRAIL = GTOP + .08;
 const FY = TRAIL + .45, DRUMY = TRAIL + .78;
+const SLING = 1.35;
 // ---------- runway (shared) ----------
 const run = part('run');
 {
@@ -166,9 +167,9 @@ const run = part('run');
 }
 // ---------- steel load (a bundle of I-beams on timber bearers) and a few floor props ----------
 const load = part('load');
-const LTOP = .14 + 2 * .3, SLING = 2.4;                                 // top of the bundle
+const LTOP = .14 + 2 * .3;                                  // top of the bundle
 {
-  const C = load.g, m = load.m; C.rotation.y = Math.PI / 2;
+  const C = load.g, m = load.m;
   const wood = new THREE.MeshPhysicalMaterial({ color: 0x7a5a3a, roughness: .85, metalness: 0 });
   for (const z of [-1.1, 1.1]) box(1.5, .14, .22, m(wood), 0, .07, z, C);
   for (let l = 0; l < 2; l++) for (let i = 0; i < 3; i++) ibeam(3.2, .3, .3, .035, .03, m(M.steel), (i - 1) * .36, .14 + .15 + l * .3, 0, C);
@@ -254,9 +255,10 @@ const CR = .14, CTH = .08, CRP = CR - CTH * .38 + .02;           // crane sheave
 const CSX = 2 * CRP;                                               // bottom sheaves at ±CSX, falls at ±CRP and ±3·CRP
 const CSY = .25;                                                   // sheave centres above the block origin
 const dgHook = part('dgHook'), dgSh = [];
+const hsh = part('hsh', dgHook.g);                                  // the two sheaves in the hook block (own part so they can glow alone)
 {
   const G = dgHook.g, m = dgHook.m;
-  for (const sx of [-1, 1]) { const s = new THREE.Group(); s.position.set(sx * CSX, CSY, 0); G.add(s); dgSh.push(sheave(dgHook, CR, CTH, s)); }
+  for (const sx of [-1, 1]) { const s = new THREE.Group(); s.position.set(sx * CSX, CSY, 0); G.add(s); dgSh.push(sheave(hsh, CR, CTH, s)); }
   box(1.0, .5, .03, m(M.stripe), 0, CSY - .02, -.08, G);                                   // back plate
   box(1.0, .07, .03, m(M.stripe), 0, CSY + .24, .08, G); box(1.0, .07, .03, m(M.stripe), 0, CSY - .26, .08, G);   // front straps (cutaway)
   for (const sx of [-1, 1]) box(.05, .5, .19, m(M.dark), sx * .52, CSY - .02, 0, G);
@@ -285,6 +287,7 @@ const wheelsP = part('wheels', dg.g), etP = part('et', dg.g), etOut = part('etOu
   for (const sz of [1, -1]) brandPlate(m, 6.5, -2.4, (GBOT + GTOP) / 2, ZD + sz * (GZ + .252), sz < 0, C);
 }
 const dgT = part('dgT'), dgWheels = [], dgDrum = new THREE.Group();
+const drumP = part('drum', dgT.g);
 {
   const T = dgT.g, m = dgT.m;
   for (const sz of [-1, 1]) box(2.1, .24, .22, m(M.dark), 0, FY, sz * GZ, T);
@@ -295,6 +298,15 @@ const dgT = part('dgT'), dgWheels = [], dgDrum = new THREE.Group();
     box(.48, .3, .05, m(M.dark), sx * .72, TRAIL + .26, sz * (GZ - .1), T);
   }
   box(.28, .28, .28, m(M.dark), -.94, FY + .26, GZ + .05, T); cyl(.12, .4, m(M.motor), 'x', -1.28, FY + .26, GZ + .05, T);
+  const dm = drumP.m;
+  drumP.g.add(dgDrum); dgDrum.position.set(-.15, DRUMY, 0);
+  cyl(.3, 1.1, dm(M.drum), 'x', 0, 0, 0, dgDrum, 44);
+  { // rope wound on the drum in a helix: it turns with the drum, so the coils appear to travel along it (winding / unwinding)
+    const pts = [], N = 12 * 24;
+    for (let k = 0; k <= N; k++) { const u = k / N, a = u * 12 * Math.PI * 2; pts.push(new THREE.Vector3(-.5 + u, .318 * Math.cos(a), .318 * Math.sin(a))); }
+    const hx2 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, .02, 6, false), dm(M.rope)); hx2.castShadow = true; dgDrum.add(hx2);
+  }
+  box(.05, .06, .5, dm(M.orange), .58, 0, 0, dgDrum);
   box(.08, .62, .8, m(M.dark), -.8, DRUMY - .2, 0, T);
   box(.5, .06, .6, m(M.dark), .9, FY + .15, 0, T);
   const tm = m(new THREE.MeshStandardMaterial({ map: brandTex('#f1efe9', 2048, 160), transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -302,39 +314,30 @@ const dgT = part('dgT'), dgWheels = [], dgDrum = new THREE.Group();
 }
 // equaliser sheave under the drum (the two inner falls pass over it)
 const EQY = DRUMY - .5;
-const eqS = part('eqS', dgT.g);
-const dgEq = (() => { const g = new THREE.Group(); g.position.set(-.15, EQY, 0); eqS.g.add(g); for (const sz of [-1, 1]) box(.12, .34, .02, eqS.m(M.dark), 0, .14, sz * .07, g); return sheave(eqS, CR, CTH, g); })();
-// rope drum: its own part so it can lift out in the exploded view and glow alone. Grooves hold the wire rope wraps.
-const drumP = part('drum');
-{
-  const m = drumP.m; drumP.g.add(dgDrum); dgDrum.position.set(-.15, DRUMY, 0);
-  cyl(.3, 1.1, m(M.drum), 'x', 0, 0, 0, dgDrum, 44);
-  for (const sx of [-1, 1]) cyl(.37, .05, m(M.drum), 'x', sx * .55, 0, 0, dgDrum, 44);                  // drum flanges
-  for (let i = 0; i < 12; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.312, .011, 6, 40), m(M.rope)); r.rotation.y = Math.PI / 2; r.position.x = -.44 + i * .08; dgDrum.add(r); }
-  box(.05, .06, .5, m(M.orange), .58, 0, 0, dgDrum);
-}
+const eqP = part('eqs', dgT.g);
+const dgEqG = new THREE.Group(); dgEqG.position.set(-.15, EQY, 0); eqP.g.add(dgEqG);
+const dgEq = (() => { for (const sz of [-1, 1]) box(.12, .34, .02, eqP.m(M.dark), 0, .14, sz * .07, dgEqG); return sheave(eqP, CR, CTH, dgEqG); })();
 
 // hoist drive on the crane trolley: motor → gearbox → rope drum (its own part, so it can glow on its own)
-const gbox = part('gbox');
-{ const T = gbox.g, m = gbox.m;
-  box(.4, .6, .56, m(M.dark), .66, DRUMY + .06, 0, T);                                      // gearbox
-  cyl(.07, .12, m(M.drum), 'x', .44, DRUMY + .06, 0, T, 20); cyl(.07, .12, m(M.drum), 'x', .88, DRUMY + .06, 0, T, 20);   // shaft stubs
-  for (const sz of [-1, 1]) box(.3, .3, .02, m(M.drum), .66, DRUMY + .06, sz * .29, T);               // inspection cover plates
-}
-const drive = part('drive');
+const gbx = part('gbx'), mot = part('mot'), cbrake = part('cbrake', mot.g);
+const motSp = new THREE.Group(), gbxSp = new THREE.Group();            // input shaft (motor) and output shaft (gearbox → drum), spinning
 {
-  const T = drive.g, m = drive.m;
+  const T = gbx.g, m = gbx.m;
+  box(.4, .6, .56, m(M.dark), .66, DRUMY + .06, 0, T);                                      // gearbox
+  gbxSp.position.set(-.145, DRUMY, 0); T.add(gbxSp);                                        // output shaft: from the gearbox into the drum
+  cyl(.07, 1.21, m(M.drum), 'x', 0, 0, 0, gbxSp, 24); box(.2, .16, .022, m(M.orange), -.1, 0, 0, gbxSp);
+}
+{
+  const T = mot.g, m = mot.m;
+  motSp.position.set(.15, DRUMY + .22, 0); T.add(motSp);                                    // input shaft: from the motor into the gearbox
+  cyl(.06, 1.5, m(M.drum), 'x', 0, 0, 0, motSp, 24); box(.2, .14, .02, m(M.orange), .3, 0, 0, motSp);
   cyl(.2, .56, m(M.motor), 'x', 1.18, DRUMY + .22, 0, T, 40);                               // motor
   for (let i = 0; i < 10; i++) box(.5, .018, .03, m(M.motor), 1.18, DRUMY + .22 + .2 * Math.cos(i / 10 * Math.PI * 2), .2 * Math.sin(i / 10 * Math.PI * 2), T);
   cyl(.205, .06, m(M.dark), 'x', 1.48, DRUMY + .22, 0, T, 40);                               // fan cowl end
   box(.16, .1, .14, m(M.dark), 1.12, DRUMY + .45, .0, T);                                    // terminal box
 }
 // the hoist motor's brake, on the motor's far end (its own part so it can glow)
-const cbrake = part('cbrake');
 { const T = cbrake.g, m = cbrake.m; cyl(.2, .12, m(M.dark), 'x', 1.57, DRUMY + .22, 0, T, 40); cyl(.205, .025, m(M.orange), 'x', 1.6, DRUMY + .22, 0, T, 40); }
-// spinner on the motor's far end: a bright cross that shows the motor turning
-const mSpin = new THREE.Group(); mSpin.position.set(1.66, DRUMY + .22, 0); cbrake.g.add(mSpin);
-for (const k of [0, 1]) { const b = box(.03, .34, .06, cbrake.m(M.orange), 0, 0, 0, mSpin); b.rotation.x = k * Math.PI / 2; }
 
 function stretch(o, a, b) {
   const d = new THREE.Vector3().subVectors(b, a), L = d.length();
@@ -377,14 +380,37 @@ function glow(i, a, b, r, op) { const g = glows[i]; g.visible = op > .01; if (!g
 const ropes = part('ropes');
 const craneRope = ropeMesh(ropes, .02);
 const pend = new THREE.Group(); scene.add(pend); pend.add(dgHook.g);   // hook block origin = pend origin
-// slings: a master ring on the hook and two legs to lifting lugs on the steel bundle (leg angle kept steep; illustrative)
-const sling = part('sling', pend), SLEG = [];
+// steel load hangs from the hook on two slings: the bundle rests on the floor when the hook block is HYL high
+const LD = 2.74, HYL = LD, HYM = 5.4;
+pend.add(load.g); load.g.position.set(0, -LD, 0); load.g.rotation.y = Math.PI / 2;
+const slingP = part('sling', pend);
+for (const sx of [-1, 1]) { const o = cyl(.03, 1, slingP.m(M.sling), null, 0, 0, 0, slingP.g, 10); stretch(o, V0(0, -.79, 0), V0(sx * 1.2, -LD + LTOP + .02, 0)); }
+function V0(x, y, z) { return new THREE.Vector3(x, y, z); }
+// C-hook (coil lifter) hanging in the hook; its lower arm runs through the coil's eye
+const chook = part('chook', pend);
 {
-  const G = sling.g, m = sling.m;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.09, .025, 10, 24), m(M.sling)); ring.position.set(0, -.86, 0); ring.castShadow = true; G.add(ring);
-  for (let i = 0; i < 2; i++) SLEG.push(cyl(.03, 1, m(M.sling), null, 0, 0, 0, G, 8));
-  for (const sx of [-1, 1]) box(.14, .1, .14, m(M.orange), sx * 1.5, -SLING + .02, 0, G);
+  const G = chook.g, m = chook.m;
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(.1, .032, 10, 28), m(M.dark)); eye.rotation.y = Math.PI / 2; eye.position.set(0, -.82, 0); eye.castShadow = true; G.add(eye);
+  box(.16, .16, .96, m(M.yellow), 0, -.98, -.36, G);        // top arm
+  box(.16, 1.5, .16, m(M.yellow), 0, -1.66, -.76, G);       // back
+  box(.16, .13, 1.42, m(M.yellow), 0, -2.35, -.11, G);      // lower arm through the coil eye
+  box(.16, .1, .08, m(M.yellow), 0, -2.26, .56, G);         // tip lip
+  for (const sx of [-1, 1]) box(.004, .05, .9, m(M.stripe), sx * .082, -.98, -.36, G);
 }
+const COIL_RO = .62, COIL_RI = .27, COIL_W = .78, COIL_Y = -2.285 - COIL_RI;     // coil centre below the hook origin
+const coil = part('coil', pend);
+{
+  const G = coil.g, m = coil.m; G.position.set(0, COIL_Y, 0);
+  cyl(COIL_RO, COIL_W, m(M.coil), 'z', 0, 0, 0, G, 72);
+  const inn = new THREE.Mesh(new THREE.CylinderGeometry(COIL_RI, COIL_RI, COIL_W + .002, 48, 1, true), m(M.coilIn)); inn.rotation.x = Math.PI / 2; G.add(inn);
+  const face = m(new THREE.MeshPhysicalMaterial({ roughness: .32, metalness: .8, map: canvasTex(512, 512, (g) => {
+    g.fillStyle = '#a2aab2'; g.fillRect(0, 0, 512, 512);
+    for (let r = COIL_RI / COIL_RO * 256; r < 256; r += 3.2) { g.strokeStyle = `rgba(40,44,50,${.25 + .2 * Math.sin(r * 1.7) ** 2})`; g.lineWidth = 1.2; g.beginPath(); g.arc(256, 256, r, 0, Math.PI * 2); g.stroke(); }
+  }) }));
+  for (const sz of [-1, 1]) { const f = new THREE.Mesh(new THREE.RingGeometry(COIL_RI, COIL_RO, 72), face); f.position.z = sz * (COIL_W / 2 + .002); if (sz < 0) f.rotation.y = Math.PI; f.receiveShadow = true; G.add(f); }
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(COIL_RO + .008, .014, 8, 72), m(M.orange)); G.add(strap);
+}
+const hookOnFloor = -COIL_Y + COIL_RO;                   // hook height with the coil resting on the floor
 
 // ================= glowing load path: tubes drawn on through the structure (seen through it) =================
 const flowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff6b3d).multiplyScalar(1.9), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
@@ -406,42 +432,71 @@ function flow(pts, f) {   // draw path pts up to fraction f, arrowhead at the ti
 }
 function flowsEnd() { for (let i = flowN; i < FLOWS.length; i++) { setRope(FLOWS[i].o, [], 0); setRope(FLOWS[i].c, [], 0); FLOWS[i].h.visible = false; } flowN = 0; }
 
-// ---------- motion: bridge z along the runway (long travel), hook x along the bridge (cross travel), hook height ----------
-// The bridge and trolley stand still over the load; only the hoist works: hook height HY(t), exploded-view amount EXP(t), and the turning angles.
-const BZ = () => 0, TX = () => LX;
-const HYF = SLING + LTOP, HYH = 4.4, HYT = 5.4;      // hook height: load on the floor / hovering / top of the up-and-down demo
-const HY = t => HYF + (HYH - HYF) * ss(seg(t, S.lift - .3, S.lift + 2.0))
-  + .6 * ss(seg(t, S.winds - .1, S.winds + .7)) - .6 * ss(seg(t, S.unwinds, S.unwinds + .7))
-  + (HYT - HYH) * ss(seg(t, S.up - .4, S.up + .9)) - (HYT - HYF) * ss(seg(t, S.lowering - .3, S.lowering + .9))
-  + (4.6 - HYF) * ss(seg(t, S.thats, S.thats + 2.2));
-const EXP = t => ss(seg(t, S.hoist, S.hoist + 1.5)) * (1 - ss(seg(t, S.asd - .1, S.asd + 1.1)));       // exploded-view amount 0..1
-const GHOSTA = t => ss(seg(t, S.welcome + 3, S.welcome + 6)) * (1 - ss(seg(t, S.thats, S.thats + 1.2)));   // girders fade so the hoist can be seen
-// turning: the motor spins fast, the gearbox output (drum) slower (ratio illustrative); while the rope moves the angles follow the hook height
-const integ = (f, a, t) => { if (t <= a) return 0; let s = 0, u = a; const dt = 1 / 20; while (u + dt < t) { s += f(u + dt / 2) * dt; u += dt; } return s + f((u + t) / 2) * (t - u); };
-const RATIO = 6, MREV = 1.5;                                                  // motor revs per second in the demo; ratio is illustrative
-const envM = t => ss(seg(t, S.motor, S.motor + .8)) * (1 - ss(seg(t, S.winds - .4, S.winds + .1)));
-const envD = t => ss(seg(t, S.reduces, S.reduces + .8)) * (1 - ss(seg(t, S.winds - .4, S.winds + .1)));
-const LANG = t => (HY(t) - HYH) / .3;                                          // drum angle that pays the rope in or out
-const DANG = t => Math.PI * 2 * (MREV / RATIO) * integ(envD, S.reduces, t) + LANG(t);
-const MANG = t => Math.PI * 2 * MREV * integ(envM, S.motor, t) + RATIO * LANG(t);
-// ---------- camera [px,py,pz, tx,ty,tz, follow, fov]: follow = 1 adds the bridge z to pz and tz ----------
-const HOIST = [3.2, 14.2, 10.4, 0.3, 8.9, 0, 0, 50];             // close on the exploded hoist, seen from the front and above
+// ---------- motion (Episode 13): the trolley is parked at x = TX0 over the steel load; only the hoist works ----------
+const TX0 = -2, BZ0 = 0;
+const HYD = HYM - HYL;
+// hook block height: lifts the load at the start, lowers it to the floor as the drum starts to turn, up, down, and a final lift
+const HY = t => HYL + HYD * ss(seg(t, S.a0, S.e0 - .1))
+  - HYD * ss(seg(t, S.p7 + .1, S.hook7 - .1)) + HYD * ss(seg(t, S.hook7, S.down)) - HYD * ss(seg(t, S.down + .1, S.load - .1))
+  + HYD * ss(seg(t, S.thats + .1, S.poss + .2));
+// while the hoist is shown exploded the drum winds in the rope a little, then pays it out
+const WIND = t => .5 * (ss(seg(t, S.winds, S.unwinds)) - ss(seg(t, S.unwinds + .1, S.wire)));
+// exploded view: how far each part has slid away from its place (0 assembled .. 1 exploded); reassembled once the hook block is named
+const OFF_M = 2.3, OFF_G = 1.1, OFF_E = .8, OFF_H = 1.9;
+const EXP = t => { const r = 1 - ss(seg(t, S.e6 + .4, S.p7 + .3));
+  return { m: ss(seg(t, S.first + .5, S.motor + .7)) * r, g: ss(seg(t, S.gear - .6, S.gear + .6)) * r, e: ss(seg(t, S.p6 + .6, S.pulley + .5)) * r, h: ss(seg(t, S.rdrum + .4, S.rdrum + 1.9)) * r }; };
+// ---------- camera [px,py,pz, tx,ty,tz, follow, fov] ----------
 const CAM = track([
-  [0.0, [15, 15, 20, -.5, 3.4, 0, 0, 50]],                       // 3/4 wide: the whole crane, load on the floor
-  [S.lift, [14, 14.5, 19.5, -.5, 3.8, 0, 0, 50]],
-  [S.e0 + .5, [12.5, 13.8, 18.5, -.5, 4.8, 0, 0, 50]],
-  [S.welcome + 2.5, [9, 13.6, 15.5, -.4, 6.8, 0, 0, 50]],       // zoom toward the hoist under the title card
-  [S.meet - .3, [5, 14.2, 12.5, 0, 8.2, 0, 0, 50]],
-  [S.hoist + .6, HOIST],
-  [S.e4, HOIST],
-  [S.e6 + .3, [3.0, 12.6, 11.5, -.2, 7.4, 0, 0, 50]],
-  [S.asd + 1.0, [3.5, 10.5, 15.5, -.8, 5.7, 0, 0, 50]],         // medium: drum, hook and load
-  [S.e7 + .4, [3.5, 10.5, 15.5, -.8, 5.7, 0, 0, 50]],
-  [S.thats + .8, [14, 14.5, 19.5, -.5, 5.2, 0, 0, 50]],          // back out to the whole crane
-  [S.brand - .2, [15, 15, 20, -.5, 6.6, 0, 0, 50]],              // crane sits lower so the end card is clear
-  [DUR, [15.5, 15.3, 20.3, -.5, 6.6, 0, 0, 50]],
+  [0.0, [20, 16, 22, -1, 1.8, 0, 0, 52]],                         // complete EOT crane, load on the floor
+  [S.e0, [17, 14, 20, -1.2, 2.4, 0, 0, 52]],
+  [S.welcome + 3, [13, 11.5, 17, -1.4, 3.6, 0, 0, 50]],
+  [S.e1 + .3, [9, 10, 16.5, -1.4, 5.0, 0, 0, 50]],
+  [S.hoist + .6, [3, 16, 17, -1.8, 7.8, 0, 0, 42]],                // zoom into the hoist
+  [S.first + .6, [1.5, 19, 16, -.3, 6.2, 0, 0, 37]],               // exploded view framing (looking down so the dark parts sit on the girder)
+  [S.e6, [1.0, 19, 16, -.3, 6.1, 0, 0, 37]],
+  [S.p7 + .7, [3.5, 7.4, 15.5, -2, 4.7, 0, 0, 52]],                // back out: hook, load, drum
+  [S.e7, [3.8, 7.2, 16, -2, 4.7, 0, 0, 52]],
+  [S.poss + .3, [8, 8.5, 17, -1.6, 4.6, 0, 0, 50]],
+  [S.brand - .3, [11, 9.5, 17, -1.4, 4.6, 0, 0, 50]],
+  [S.brand + 1.8, [15, 11.5, 17, -1.2, 8.5, 0, 0, 50]],            // crane sits low in frame under the end card
+  [DUR, [15.6, 11.8, 17.5, -1.2, 8.6, 0, 0, 50]],
 ]);
+/* Episode 12 motion, camera and working-area code, kept only as a comment:
+const BZ0_ = 0, BF = -5, BB = 4;
+const BZ = t => BZ0 + (BF - BZ0) * ss(seg(t, S.moves - .25, S.back + .05)) + (BB - BF) * ss(seg(t, S.back + .15, S.e4 + .5))
+  + (LZ - BB) * ss(seg(t, S.tog + .1, S.e7 - .2));
+const TX0 = -2, TX1 = 3.6;
+const TX = t => TX0 + (TX1 - TX0) * ss(seg(t, S.trol - .05, S.girder + .55)) + (LX - TX1) * ss(seg(t, S.tog + .5, S.e7 - .45));
+const HYH = 4.4, HYL = LTOP + 1.0;
+const HY = t => lerp(HYH, HYL, ss(seg(t, S.thats + .1, S.loads + .7)));
+// ---------- camera [px,py,pz, tx,ty,tz, follow, fov]: follow = 1 adds the bridge z to pz and tz ----------
+const TOP = [0, 33, 9.5, 0, 0, -1.2, 0, 52];                     // top view (tilted a little so the crane reads as 3D)
+const CAM = track([
+  [0.0, [16, 12.5, 15, 0, 4.2, -1, 0, 50]],                      // 3/4 wide: the crane in the factory bay
+  [S.welcome - .4, [13, 14.5, 16.5, 0, 4, -1, 0, 50]],
+  [S.welcome + 3.4, [6, 25, 15, 0, 2, -1, 0, 52]],
+  [S.lets + .2, TOP],
+  [S.e4 + .6, [0, 33.4, 9.6, 0, 0, -1.2, 0, 52]],
+  [S.ct - .2, [0, 30, 11.5, 0, 0, 2.2, 0, 52]],                  // a little closer for the trolley
+  [S.e6 + .3, [0, 30.2, 11.6, 0, 0, 2.1, 0, 52]],
+  [S.tog + .4, TOP],
+  [S.thats - .3, [0, 33.4, 9.6, 0, 0, -1.2, 0, 52]],
+  [S.thats + .9, [4, 12, 6, -2.5, 2.5, -6, 0, 52]],             // inside the bay: hook over the steel load
+  [S.brand - .3, [4.4, 12.3, 6.6, -2.5, 2.5, -6, 0, 52]],
+  [S.brand + 1.8, [7, 15, 13, -1, 6.5, -5, 0, 52]],
+  [DUR, [7.4, 15.6, 13.6, -1, 6.5, -5, 0, 52]],
+]);
+// ---------- working area: where the hook can be placed (inset from the runway: hook approach, illustrative) ----------
+const WAX = HS - 1.3;
+const wa = new THREE.Mesh(new THREE.PlaneGeometry(2 * WAX, 52), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+  map: canvasTex(256, 1024, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,107,61,0)'); gr.addColorStop(.2, 'rgba(255,107,61,.13)'); gr.addColorStop(.8, 'rgba(255,107,61,.13)'); gr.addColorStop(1, 'rgba(255,107,61,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,140,90,.95)'; for (let y = 0; y < h; y += 28) { g.fillRect(0, y, 7, 16); g.fillRect(w - 7, y, 7, 16); }
+  }) }));
+wa.rotation.x = -Math.PI / 2; wa.position.set(0, .02, -2); wa.renderOrder = 5; scene.add(wa);
 
+*/
 // ---------- overlay ----------
 const ov = document.getElementById('ov'); ov.width = W; ov.height = H; ov.style.width = W + 'px'; ov.style.height = H + 'px';
 const cx = ov.getContext('2d');
@@ -646,10 +701,10 @@ function ring(v, a, t) {
 }
 
 // rotation arrows around an axis along z (a motor turning), drawn in perspective
-function drawSpin(c, r, a, ph, ax = 'z') {      // ax 'x': the ring lies in the y-z plane (a shaft along x)
+function drawSpin(c, r, a, ph) {
   if (a <= 0) return;
   const pts = [], n = 40, span = Math.PI * 1.45;
-  for (let k = 0; k <= n; k++) { const q = ph + span * k / n; const p = project(ax === 'x' ? V(c.x, c.y + r * Math.cos(q), c.z + r * Math.sin(q)) : V(c.x + r * Math.cos(q), c.y + r * Math.sin(q), c.z)); if (!p.ok) return; pts.push(p); }
+  for (let k = 0; k <= n; k++) { const q = ph + span * k / n; const p = project(V(c.x + r * Math.cos(q), c.y + r * Math.sin(q), c.z)); if (!p.ok) return; pts.push(p); }
   cx.save(); cx.globalAlpha = a; cx.strokeStyle = ACC; cx.fillStyle = ACC; cx.lineWidth = 9; cx.lineCap = 'round'; cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 10;
   cx.beginPath(); pts.slice(0, -3).forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.stroke();
   const b = pts[n], q = pts[n - 4], dx = b.x - q.x, dy = b.y - q.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, hd = 30;
@@ -721,7 +776,7 @@ function alpha(id, a) {
     m.opacity = a; m.depthWrite = a > .6;
   }
 }
-const GHOST = ['dg', 'et', 'etOut', 'wheels', 'ltGear', 'ltMotor'];
+const GHOST = ['et', 'etOut', 'wheels', 'ltGear', 'ltMotor'];
 const ghostMeshes = []; dg.g.traverse(o => { if (o.isMesh && GHOST.some(id => REG[id].mats.some(x => x.m === o.material))) ghostMeshes.push(o); });
 
 // ---------- render(t) ----------
@@ -729,44 +784,121 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const win = (t, a, b, f = .35) => Math.min(seg(t, a, a + f), 1 - seg(t, b - f, b));
 window.DUR = DUR;
 window.render = t => {
-  const bz = 0, hx = LX, dx = hx + .15, hy = HY(t), ex = EXP(t);
-  floor.visible = false;
-  // ----- crane: the hoist parts slide apart along the exploded-view amount ex -----
+  const ex = EXP(t), hy0 = HY(t) + WIND(t), hx = TX0, dx = hx + .15;
+  const hy = hy0 - OFF_H * ex.h, eqY = EQY - OFF_E * ex.e;                         // drawn hook block height, equaliser sheave height
+  floor.visible = false; chook.g.visible = coil.g.visible = false;
+  // ----- crane and hoist (exploded: motor, gearbox, sheave and hook block slide away from the drum) -----
+  dg.g.position.z = 0;
+  dgT.g.position.set(dx, 0, 0); gbx.g.position.set(dx + OFF_G * ex.g, 0, 0); mot.g.position.set(dx + OFF_M * ex.m, 0, 0);
+  pend.position.set(hx, hy, 0); dgEqG.position.y = eqY;
+  const ang = hy0 * 2 / .31;                                                         // both rope ends wind on the drum: 2 x hook travel / drum radius
+  const spin = 2.5 * clamp(t - (S.first + 1), 0, S.rdrum - S.first - 1);             // shafts turning while the exploded parts are introduced
+  dgDrum.rotation.x = ang + spin; gbxSp.rotation.x = ang + spin; motSp.rotation.x = 8 * (ang + spin);   // motor shaft turns faster than the drum (illustrative)
+  for (const sh of dgSh) sh.rotation.z = hy0 / CRP * .5;
+  const dB = DRUMY - .3, sy = hy + CSY;
+  { const p = Path(0);
+    p.to(hx - 3 * CRP, dB).to(hx - 3 * CRP, sy).arc(hx - CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx - CRP, eqY)
+     .arc(hx, eqY, CRP, Math.PI, 0).to(hx + CRP, sy).arc(hx + CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx + 3 * CRP, dB);
+    setRope(craneRope, p.pts); }
+  // ----- highlights (a part glows on the word that names it) -----
+  const pulse = .75 + .25 * Math.sin(t * 6);
+  const mx = (...p) => Math.max(...p);
+  const HI = {
+    mot: mx(win(t, S.motor - .1, S.e3 + .2, .25), win(t, S.motor0 - .1, S.drum0 - .1, .2) * .8), cbrake: 0,
+    gbx: win(t, S.gear - .1, S.e4 + .1, .25),
+    drum: mx(win(t, S.rdrum - .1, S.wire - .1, .25), win(t, S.drum0 - .1, S.wire0 - .1, .2) * .8, win(t, S.drum7 - .1, S.hook7 - .1, .25)),
+    ropes: mx(win(t, S.wire - .05, S.e5 + .3, .25), win(t, S.p6 - .05, S.pulley - .1, .25), win(t, S.wire0 - .1, S.e0 + .6, .3) * .8),
+    hsh: win(t, S.pulley - .1, S.hookb - .1, .25), eqs: win(t, S.pulley - .1, S.hookb - .1, .25),
+    dgHook: win(t, S.hookb - .1, S.e6 + .35, .25), load: win(t, S.load - .1, S.e7 + .8, .3) * .6,
+  };
+  HI.cbrake = HI.mot;
+  for (const id of Object.keys(REG)) look(id, (HI[id] || 0) * pulse * .65, 0);
+  // camera + light rig
+  const c = Q.get('cam') ? Q.get('cam').split(',').map(Number) : CAM(t), f = c[6];
+  if (Math.abs(camera.fov - (c[7] || 38)) > 1e-4) { camera.fov = c[7] || 38; camera.updateProjectionMatrix(); }
+  camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld();
+  const tgt = V(c[3], c[4], c[5]);
+  const fwd = tgt.clone().sub(camera.position).setY(0).normalize(), side = V(-fwd.z, 0, fwd.x);
+  key.position.copy(tgt).addScaledVector(fwd, -18).addScaledVector(side, -12).add(V(0, 30, 0)); key.target.position.copy(tgt).setY(Math.min(tgt.y, 6));
+  rim.position.copy(tgt).addScaledVector(fwd, 24).addScaledVector(side, 8).add(V(0, 10, 0)); rim.target.position.copy(tgt);
+  key.target.updateMatrixWorld(); rim.target.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  post.composer.render();
+  // ----- overlay -----
+  texts = [];
+  cx.clearRect(0, 0, W, H);
+  { const lines = ['ILLUSTRATIVE MODEL'];
+    cx.save(); cx.font = '500 20px JBMono'; cx.fillStyle = 'rgba(241,239,233,.42)'; cx.textAlign = 'right';
+    lines.forEach((s, i) => cx.fillText(s, W - 64, 108 + i * 28)); cx.restore();
+    texts.push({ id: 'note', text: lines.join(' '), x0: W - 400, y0: 88, x1: W - 64, y1: 116, pass: true }); }
+  const tag = (txt, v, below, ...w) => drawTag(txt, v, mx(...w.map(([a, b]) => win(t, a, b, .25))), below);
+  const pMot = V(dx + 1.18 + OFF_M * ex.m, DRUMY + .52, 0), pGbx = V(dx + .66 + OFF_G * ex.g, DRUMY + .42, 0), pGbxLow = V(dx + .66 + OFF_G * ex.g, DRUMY - .28, 0);
+  const pDrum = V(dx - .15, DRUMY + .38, 0), pRope = V(hx - 3 * CRP, (dB + sy) / 2, .05);
+  const pEq = V(hx, eqY + CR + .05, 0), pSh = V(hx + CSX, sy + CR + .05, 0), pBlk = V(hx + .55, hy + .3, 0);
+  // hook: the motor, drum and wire rope named in the question (complete crane)
+  tag('MOTOR', pMot, false, [S.motor0 - .1, S.drum0 - .15]);
+  tag('DRUM', pDrum, false, [S.drum0 - .1, S.wire0 - .15]);
+  tag('WIRE ROPE', pRope, false, [S.wire0 - .1, S.e0 + .5], [S.wire - .1, S.e5 + .3], [S.p6 - .05, S.pulley - .2]);
+  tag('WIRE ROPE HOIST', V(dx + .5, DRUMY + .75, 0), false, [S.hoist - .45, S.first - .25]);
+  // exploded view
+  tag('ELECTRIC MOTOR', pMot, false, [S.motor - .1, S.e3 + .25]);
+  tag('GEARBOX', pGbx, false, [S.gear - .1, S.speed - .1]);
+  tag('SPEED \u2193', pGbxLow, true, [S.speed - .05, S.torque - .1]);
+  tag('TORQUE \u2191', pGbxLow, true, [S.torque - .05, S.e4 + .3]);
+  tag('ROPE DRUM', pDrum, false, [S.rdrum - .1, S.wire - .1]);
+  tag('SHEAVES', pEq, false, [S.pulley - .1, S.hookb - .15]);
+  tag('SHEAVES', pSh, false, [S.pulley - .1, S.hookb - .15]);
+  tag('HOOK BLOCK', pBlk, false, [S.hookb - .1, S.e6 + .4]);
+  // drum turns, hook up or down, steel load
+  tag('DRUM ROTATES', V(dx - .15, DRUMY + .38, 0), false, [S.drum7 - .1, S.hook7 - .15]);
+  { const pa = V(hx + 1.7, hy - 1.2, 0);
+    drawArrow(pa, -1, 150, 12, 'UP', win(t, S.hook7 - .05, S.down, .2), 1);
+    drawArrow(pa, 1, 150, 12, 'DOWN', win(t, S.down + .05, S.load, .2), 1); }
+  tag('STEEL LOAD', V(hx + 1.2, hy - LD + LTOP + .15, 0), false, [S.load - .1, S.e7 + .9], [S.thats + .2, S.heavy + .9]);
+  for (const C of CARDS) drawCard(C, t);
+  drawSub(t);
+  { const lw = 88, lh = lw * LOGO.height / LOGO.width, x = 60, y = 70;      // company logo, top left, 88 px wide
+    cx.save(); cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 8; cx.drawImage(LOGO, x, y, lw, lh); cx.restore();
+    texts.push({ id: 'logo', text: 'logo', x0: x, y0: y, x1: x + lw, y1: y + lh, pass: true }); }
+};
+/* Episode 12 render function, kept only as a comment:
+window.render_ep12 = t => {
+  const bz = BZ(t), hx = TX(t), dx = hx + .15, hy = HY(t);
+  floor.visible = false; chook.g.visible = coil.g.visible = false;
+  // ----- crane -----
   dg.g.position.z = bz;
-  dgT.g.position.set(dx, 0, bz);
-  drumP.g.position.set(dx, 1.5 * ex, bz); gbox.g.position.set(dx + .25 * ex, .75 * ex, bz);
-  drive.g.position.set(dx + .9 * ex, 0, bz); cbrake.g.position.set(dx + 1.3 * ex, 0, bz);
+  dgT.g.position.set(dx, 0, bz); drive.g.position.set(dx, 0, bz); cbrake.g.position.set(dx, 0, bz);
   pend.position.set(hx, hy, bz);
-  dgDrum.rotation.x = DANG(t); mSpin.rotation.x = MANG(t);
-  for (const w of dgWheels) w.rotation.y = 0;
-  const dB = DRUMY - .3 + 1.5 * ex, sy = hy + CSY;                                 // rope ends follow the drum
+  const roll = (bz - BZ0) / WR;                                                    // rolling: turn = distance / radius
+  for (const w of TW) w.g.rotation.x = roll;
+  for (const d of DRV) d.spin.rotation.z = -roll * 3 * d.sx;                       // motor turns faster than the wheel (illustrative)
+  for (const w of dgWheels) w.rotation.y = -(hx - TX0) / .2;
+  dgDrum.rotation.x = (hy - HYH) / .3;
+  const dB = DRUMY - .3, sy = hy + CSY;
   { const p = Path(bz);
     p.to(hx - 3 * CRP, dB).to(hx - 3 * CRP, sy).arc(hx - CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx - CRP, EQY)
      .arc(hx, EQY, CRP, Math.PI, 0).to(hx + CRP, sy).arc(hx + CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx + 3 * CRP, dB);
     setRope(craneRope, p.pts); }
   for (const sh of dgSh) sh.rotation.z = (hy - HYH) / CRP * .5;
-  // ----- steel load on slings: rests on the floor until the hook lifts it -----
-  load.g.position.set(hx, Math.max(0, hy - SLING - LTOP), bz);
-  { const a = V(0, -.95, 0); SLEG.forEach((l, i) => stretch(l, a, V((i ? 1 : -1) * 1.5, -SLING + .05, 0))); }
-  // ----- girders and end carriages fade out so the hoist shows -----
-  { const ga = GHOSTA(t); for (const id of GHOST) alpha(id, 1 - .95 * ga); for (const o of ghostMeshes) o.castShadow = ga < .5; }
-  // ----- part highlights (orange glow on the word that names the part) -----
+  // ----- glows: runway rails (long travel), trolley rails on the girders (cross travel) -----
   const pulse = .75 + .25 * Math.sin(t * 6);
-  const hiMo = Math.max(win(t, S.motor - .1, S.rot + .9, .3), win(t, S.motor0 - .1, S.drum0 - .05, .15) * .8);
-  const hiGb = win(t, S.gear - .1, S.e4 + .3, .3);
-  const hiDr = Math.max(win(t, S.drum - .1, S.wire - .1, .3), win(t, S.drum0 - .05, S.wire0 - .05, .15) * .8, win(t, S.asd, S.up - .2, .3) * .8);
-  const hiRo = Math.max(win(t, S.wire - .1, S.passes + .2, .3), win(t, S.wire0 - .05, S.e0 + .5, .2) * .8, win(t, S.passes, S.pulley - .1, .25));
-  const hiSh = win(t, S.pulley - .1, S.hookb - .05, .3);
-  const hiHb = Math.max(win(t, S.hookb - .05, S.e6 + .4, .3), win(t, S.hook - .1, S.e7 + .2, .25) * .7);
-  const hiLd = win(t, S.load - .2, S.e7 + .3, .25) * .7;
-  const hiAll = win(t, S.meet, S.hoist + .3, .25) * .5;
-  look('drive', Math.max(hiMo, hiAll) * pulse, 0); look('cbrake', Math.max(hiMo, hiAll) * pulse * .6, 0);
-  look('gbox', Math.max(hiGb, hiAll) * pulse, 0);
-  look('drum', Math.max(hiDr, hiAll) * pulse, 0);
-  look('ropes', hiRo * pulse * .9, 0);
-  look('eqS', hiSh * 1.1 * pulse, 0);
-  look('dgHook', Math.max(hiSh * .9, hiHb * 1.1) * pulse, 0);
-  look('load', hiLd * pulse, 0);
+  const gR = Math.max(win(t, S.lt - .1, S.e4 + .7, .3), win(t, S.dirs - .1, S.welcome - .3, .25) * .6, win(t, S.tog + .2, S.e7 + .3, .3) * .55);
+  const gT = Math.max(win(t, S.ct - .1, S.e6 + .7, .3), win(t, S.dirs - .1, S.welcome - .3, .25) * .6, win(t, S.tog + .2, S.e7 + .3, .3) * .55);
+  for (const [i, sx] of [[0, -1], [1, 1]]) glow(i, V(sx * HS, RY + .12, -32), V(sx * HS, RY + .12, 32), .09, gR * pulse * .85);
+  for (const [i, sz] of [[2, -1], [3, 1]]) glow(i, V(-(SPAN + .5) / 2, GTOP + .1, bz + sz * GZ), V((SPAN + .5) / 2, GTOP + .1, bz + sz * GZ), .075, gT * pulse * .9);
+  for (let i = 4; i < glows.length; i++) glows[i].visible = false;
+  // ----- working area -----
+  const wA = win(t, S.area - .25, S.thats + .9, .45);
+  wa.material.opacity = wA * .95; wa.visible = wA > .01; wa.scale.x = .2 + .8 * eo(seg(t, S.area - .25, S.area + .5));
+  // ----- part highlights -----
+  const hiC = win(t, S.crane - .1, S.e4 + .5, .3);                                  // the entire crane (long travel)
+  const hiT = win(t, S.trol - .1, S.e6 + .5, .3);                                   // trolley (cross travel)
+  const hiH = Math.max(win(t, S.hook - .1, S.e7 + .2, .25), win(t, S.thats + .1, S.brand - .3, .3) * .6);
+  const hiL = win(t, S.e7 - .6, S.brand - .3, .3);
+  for (const id of ['dg', 'et', 'etOut', 'wheels', 'ltGear', 'ltMotor']) look(id, hiC * pulse * .75, 0);
+  for (const id of ['dgT', 'drive', 'cbrake']) look(id, Math.max(hiC * .75, hiT * 1.1) * pulse, 0);
+  look('dgHook', Math.max(hiC * .75, hiT * 1.1, hiH * 1.3) * pulse, 0);
+  look('load', hiL * pulse * .6, 0);
   flowsEnd();
   // camera + light rig
   const c = Q.get('cam') ? Q.get('cam').split(',').map(Number) : CAM(t), f = c[6];
@@ -786,65 +918,66 @@ window.render = t => {
     cx.save(); cx.font = '500 20px JBMono'; cx.fillStyle = 'rgba(241,239,233,.42)'; cx.textAlign = 'right';
     lines.forEach((s, i) => cx.fillText(s, W - 64, 108 + i * 28)); cx.restore();
     texts.push({ id: 'note', text: lines.join(' '), x0: W - 400, y0: 88, x1: W - 64, y1: 116, pass: true }); }
-  // world anchors of the hoist parts (follow the exploded offsets)
-  const mo = V(dx + 1.18 + .9 * ex, DRUMY + .22, 0), gb = V(dx + .66 + .25 * ex, DRUMY + .06 + .75 * ex, 0), dr = V(dx - .15, DRUMY + 1.5 * ex, 0);
-  const rp = V(hx - 3 * CRP, (DRUMY - .3 + hy + CSY) / 2 + .75 * ex, 0), eq = V(hx, EQY, 0), sh = V(hx + CSX, hy + CSY, 0), hb = V(hx, hy - .45, 0);
-  // hook: motor, drum and wire rope named on the whole crane (tags in turn)
-  drawTag('MOTOR', V(hx + 1.5, DRUMY + .6, 0), win(t, S.motor0 - .1, S.drum0 - .05, .12));
-  drawTag('DRUM', V(hx, DRUMY + .65, 0), win(t, S.drum0 - .05, S.wire0 - .05, .12));
-  drawTag('WIRE ROPE', V(hx - .4, hy + 1.8, 0), win(t, S.wire0 - .05, S.e0 + .4, .2));
-  // meet the hoist, then one numbered step per part
-  drawTag('WIRE ROPE HOIST', V(hx + .6, DRUMY + .7, 0), win(t, S.meet + .3, S.hoist + .1, .2) * (1 - ex));
-  drawTitle('1', 'ELECTRIC MOTOR', win(t, S.first - .1, S.e3 + .5, .3));
-  drawTitle('2', 'GEARBOX', win(t, S.gear - .2, S.e4 + .5, .3));
-  drawTitle('3', 'ROPE DRUM + WIRE ROPE', win(t, S.drives - .15, S.e5 + .5, .3));
-  drawTitle('4', 'PULLEYS + HOOK BLOCK', win(t, S.passes - .15, S.e6 + .5, .3));
-  drawTitle('5', 'LIFT AND LOWER', win(t, S.asd - .15, S.e7 + .5, .3));
-  drawTag('MOTOR', mo.clone().add(V(.2, .55, 0)), win(t, S.motor - .1, S.rot + .8, .25));
-  drawSpin(mo.clone().add(V(.78, 0, 0)), .5, win(t, S.motor + .3, S.gear - .1, .25), MANG(t), 'x');
-  drawTag('GEARBOX', gb.clone().add(V(.9, .55, 0)), win(t, S.gear - .1, S.e4 + .3, .25));
-  drawTag('LOWER SPEED', dr.clone().add(V(0, 1.0, 0)), win(t, S.speed - .1, S.torque - .15, .2));
-  drawTag('MORE TORQUE', dr.clone().add(V(0, 1.0, 0)), win(t, S.torque - .1, S.e4 + .2, .2));
-  drawSpin(mo.clone().add(V(.78, 0, 0)), .5, win(t, S.reduces, S.drives - .1, .25) * .6, MANG(t), 'x');
-  drawSpin(dr.clone().add(V(.78, 0, 0)), .55, win(t, S.reduces + .3, S.drives + .5, .25), DANG(t), 'x');
-  drawTag('ROPE DRUM', dr.clone().add(V(-.1, .7, 0)), win(t, S.drum - .1, S.wire - .1, .25));
-  drawTag('WIRE ROPE', rp.clone().add(V(-.1, 0, .2)), win(t, S.wire - .1, S.passes + .2, .25), true);
-  drawTag('SHEAVES', eq.clone().add(V(-.5, 0, 0)), win(t, S.pulley - .1, S.hookb - .05, .2));
-  drawTag('SHEAVES', sh.clone().add(V(.35, .1, 0)), win(t, S.pulley - .1, S.hookb - .05, .2));
-  drawTag('HOOK BLOCK', hb.clone().add(V(1.0, .5, 0)), win(t, S.hookb - .05, S.e6 + .4, .25));
-  // drum turning, then lifting and lowering
-  drawSpin(V(dx - .15 + .78, DRUMY, 0), .5, win(t, S.rotates - .1, S.hook - .1, .2), DANG(t), 'x');
-  drawTag('ROPE DRUM', V(dx - .15, DRUMY + .6, 0), win(t, S.asd + .4, S.hook - .1, .2));
-  { const v = HY(t + .05) - HY(t - .05), up = clamp(v * 14), dn = clamp(-v * 14), aw = win(t, S.asd, S.e7 + .4, .25);
-    drawArrow(V(hx - 1.9, hy - 1.0, 0), -1, 190, 14, 'UP', aw * up, -1);
-    drawArrow(V(hx - 1.9, hy - 1.0, 0), 1, 190, 14, 'DOWN', aw * dn, -1); }
-  drawTag('STEEL LOAD', V(hx + 1.3, load.g.position.y + LTOP + .1, 0), win(t, S.load - .3, S.e7 + .4, .25));
-  drawTag('HOOK', V(hx + 1.2, hy + .25, 0), win(t, S.hook - .1, S.up + .6, .2));
+  // hook: two horizontal directions
+  const a2 = win(t, S.two - .1, S.welcome - .3, .3);
+  drawAxis(V(HS - .3, RY + .3, bz + 2.4), V(HS - .3, RY + .3, bz + 8.4), '', a2, true, 12);
+  drawAxis(V(-4.6, GTOP + .2, bz + GZ + .9), V(4.6, GTOP + .2, bz + GZ + .9), '', win(t, S.two + .15, S.welcome - .3, .3), true, 12);
+  badge(V(HS - 1.3, RY + .3, bz + 5.4), 1, seg(t, S.two, S.two + .4) * (1 - seg(t, S.welcome - .6, S.welcome - .3)));
+  badge(V(5.0, GTOP + .2, bz + GZ + .9), 2, seg(t, S.two + .2, S.two + .6) * (1 - seg(t, S.welcome - .6, S.welcome - .3)));
+  // 1 long travel
+  const aL = win(t, S.first - .1, S.e4 + .7, .3);
+  drawTitle('1', 'LONG TRAVEL', aL);
+  { const v = BZ(t + .05) - BZ(t - .05), dir = Math.sign(v), aa = win(t, S.moves - .3, S.e4 + .5, .25) * clamp(Math.abs(v) * 12);
+    for (const sx of [-1, 1]) drawAxis(V(sx * HS, RY + .2, bz + dir * 2.2), V(sx * HS, RY + .2, bz + dir * 5.4), '', aa, false, 13); }
+  drawTag('ENTIRE CRANE', V(0, GTOP + .3, bz), win(t, S.crane - .1, S.rails - .3, .25));
+  drawTag('RUNWAY RAILS', V(-HS, RY + .2, -11), win(t, S.rails - .15, S.e4 + .7, .25), true);
+  // 2 cross travel
+  drawTitle('2', 'CROSS TRAVEL', win(t, S.next - .1, S.e6 + .7, .3));
+  { const v = TX(t + .05) - TX(t - .05), aa = win(t, S.trol - .1, S.e6 + .5, .25) * clamp(Math.abs(v) * 12);
+    drawAxis(V(hx + 1.4, GTOP + .3, bz + GZ + .9), V(hx + 4.2, GTOP + .3, bz + GZ + .9), '', aa, false, 13); }
+  drawTag('TROLLEY', V(hx, FY + .6, bz - .4), win(t, S.trol - .1, S.girder - .2, .25));
+  drawTag('BRIDGE GIRDER', V(-4.5, GTOP + .1, bz - GZ), win(t, S.girder - .15, S.e6 + .7, .25));
+  // together: both movements, hook trace, working area
+  const aT = win(t, S.tog - .1, S.thats + .5, .3);
+  drawTitle('1+2', 'TOGETHER', aT);
+  if (t > S.tog) {
+    const tr = [], t1 = Math.min(t, S.e7);
+    for (let u = S.tog; u <= t1; u += .05) tr.push(V(TX(u), .05, BZ(u)));
+    tr.push(V(TX(t1), .05, BZ(t1)));
+    drawTrace(tr, win(t, S.tog + .2, S.thats + .2, .3));
+  }
+  drawTag('HOOK', V(hx, hy + .4, bz + .2), win(t, S.hook - .1, S.anywhere + .2, .25));
+  drawTag('STEEL LOAD', V(LX, LTOP + .1, LZ + 1.6), win(t, S.tog + .3, S.hook - .2, .25), true);
+  drawTag('WORKING AREA', V(WAX - 2.6, .05, 5.5), win(t, S.area - .1, S.thats + .6, .3));
+  // that's how: both directions on the crane, hook over the load
+  const aR = win(t, S.thats + .8, S.brand - .3, .3);
+  drawAxis(V(LX + 2.8, .1, bz - 2.6), V(LX + 2.8, .1, bz + 2.6), 'LONG TRAVEL', aR, true, 12, [150, 0]);
+  drawAxis(V(hx - 3, GTOP + .3, bz + GZ + 1), V(hx + 3, GTOP + .3, bz + GZ + 1), 'CROSS TRAVEL', aR, true, 12, [0, 70]);
   for (const C of CARDS) drawCard(C, t);
   drawSub(t);
   { const lw = 88, lh = lw * LOGO.height / LOGO.width, x = 60, y = 70;      // company logo, top left, 88 px wide
     cx.save(); cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 8; cx.drawImage(LOGO, x, y, lw, lh); cx.restore();
     texts.push({ id: 'logo', text: 'logo', x0: x, y0: y, x1: x + lw, y1: y + lh, pass: true }); }
 };
+*/
 window.TEXTS = t => { window.render(t); return texts; };
 window.CUES = GROUPS.map(g => ({ t0: g.t0, t1: g.t1, text: g.text }));
 window.EV = [];
 {
   const E_ = window.EV;
   for (const C of CARDS) E_.push({ t: C.t0, type: 'card' });
-  E_.push({ t: S.lift - .3, t1: S.lift + 2.0, type: 'motor', kind: 'hoist' });                         // hook lifts the steel load
-  E_.push({ t: S.motor0, type: 'tick' }, { t: S.drum0, type: 'tick' }, { t: S.wire0, type: 'tick' });
-  E_.push({ t: S.welcome + 2.5, type: 'whoosh' }, { t: S.meet, type: 'tick' });
-  E_.push({ t: S.hoist, type: 'whoosh' });                                                              // exploded view
-  E_.push({ t: S.first - .1, type: 'tick' }, { t: S.motor, t1: S.winds - .4, type: 'motor', kind: 'hoist' });
-  E_.push({ t: S.gear - .1, type: 'tick' }, { t: S.drives - .1, type: 'tick' }, { t: S.drum, type: 'tick' }, { t: S.wire, type: 'tick' });
-  E_.push({ t: S.winds - .1, t1: S.unwinds + .7, type: 'motor', kind: 'hoist' });
-  E_.push({ t: S.passes - .1, type: 'tick' }, { t: S.pulley, type: 'tick' }, { t: S.hookb, type: 'tick' });
-  E_.push({ t: S.asd - .1, type: 'whoosh' });                                                           // parts come back together
-  E_.push({ t: S.up - .4, t1: S.up + .9, type: 'motor', kind: 'hoist' }, { t: S.lowering - .3, t1: S.lowering + .9, type: 'motor', kind: 'hoist' });
-  E_.push({ t: S.lowering + .9, type: 'close' });                                                       // load set down
-  E_.push({ t: S.thats, t1: S.thats + 2.2, type: 'motor', kind: 'hoist' });
-  E_.push({ t: 0, type: 'music', a: S.first, b: S.asd, end: S.brand });
+  E_.push({ t: S.a0, t1: S.e0 - .1, type: 'motor', kind: 'hoist' });                           // hook: the load is lifted
+  E_.push({ t: S.motor0 - .1, type: 'tick' }, { t: S.drum0 - .1, type: 'tick' }, { t: S.wire0 - .1, type: 'tick' });
+  E_.push({ t: S.hoist - .45, type: 'whoosh' });                                                // zoom into the hoist
+  E_.push({ t: S.motor, type: 'tick' }, { t: S.gear, type: 'tick' }, { t: S.rdrum, type: 'tick' }, { t: S.wire, type: 'tick' }, { t: S.pulley, type: 'tick' }, { t: S.hookb, type: 'tick' });
+  E_.push({ t: S.first + .5, type: 'whoosh' }, { t: S.gear - .6, type: 'whoosh' }, { t: S.p6, type: 'whoosh' });   // parts slide apart
+  E_.push({ t: S.motor, t1: S.e4, type: 'motor', kind: 'motor' });                               // shafts turning
+  E_.push({ t: S.winds, t1: S.wire, type: 'motor', kind: 'hoist' });                             // drum winds, then unwinds
+  E_.push({ t: S.e6 + .4, type: 'close' });                                                      // parts back together
+  E_.push({ t: S.p7 + .1, t1: S.hook7 - .1, type: 'motor', kind: 'hoist' }, { t: S.hook7, t1: S.down, type: 'motor', kind: 'hoist' },
+    { t: S.down + .1, t1: S.load - .1, type: 'motor', kind: 'hoist' });
+  E_.push({ t: S.thats + .1, t1: S.poss + .2, type: 'motor', kind: 'hoist' });
+  E_.push({ t: 0, type: 'music', a: S.first, b: S.p7, end: S.brand });
 }
 const LOGO = new Image(); LOGO.src = 'brand/company-logo-transparent.png'; await LOGO.decode();
 await document.fonts.ready;

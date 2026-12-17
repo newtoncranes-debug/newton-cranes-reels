@@ -50,10 +50,15 @@ jobs:
           echo "CPUs: $(nproc)"
           out="$GITHUB_WORKSPACE/pieces/piece-$(printf %02d ${{ matrix.i }}).mp4"
           for try in 1 2 3; do
+            code=0
             node tools/render.mjs . video --fps 60 --workers $(nproc) $(python ../../build.py piece . 16 ${{ matrix.i }}) \
-              --out "$out" 2>&1 | tee render.log && [ -s "$out" ] && exit 0
-            # error text as an annotation: readable on the run page without signing in
-            echo "::error title=Piece ${{ matrix.i }}, try $try::$( (grep -v 'Failed to load resource' render.log | grep -m3 -E 'PAGE ERROR|console:|Error:' || tail -c 600 render.log) | cut -c1-400 | tr '\n' ' ')"
+              --out "$out" > render.log 2>&1 || code=$?  # (the step runs with bash -e)
+            [ $code = 0 ] && [ -s "$out" ] && exit 0
+            # what actually stopped it, readable on the run page without signing in (ffmpeg's follow-on noise left out)
+            why=$(grep -v -e 'Failed to load resource' -e 'Error opening output' -e 'does not contain any stream' -e '^w[0-9]' render.log | tail -c 500 | tr '\n' ' ')
+            mem=$(free -m | awk '/Mem/{print $3 "/" $2 " MB"}'); oom=$(sudo dmesg 2>/dev/null | grep -i -m1 -o 'killed process.*' || true)
+            echo "::error title=Piece ${{ matrix.i }}, try $try, exit $code::$why | memory $mem $oom"
+            tail -40 render.log
           done
           exit 1
       - uses: actions/upload-artifact@v4

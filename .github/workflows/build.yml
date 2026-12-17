@@ -103,16 +103,21 @@ jobs:
           ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
           pip install -q -r requirements.txt numpy scipy soundfile soxr
 
-      - name: Mark the entry failed if the render did not finish
-        if: needs.render.result != 'success'
-        run: |
-          python build.py fail "$ID" "The render did not finish (${{ needs.render.result }}). Tap Build again to retry."
-          exit 1
-
       - uses: actions/download-artifact@v4
         with:
           name: episode
           path: ${{ env.FOLDER }}
+
+      - name: Mark the entry failed if the render did not finish
+        if: needs.render.result != 'success'
+        run: |
+          # keep the scene on a side branch so the failure can be reproduced on a PC (main stays clean)
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b debug/failed-build && git add -f "$FOLDER" && git commit -q -m "failed build $(date -u +%F' '%H:%M)" \
+            && git push -q -f origin debug/failed-build || true
+          python build.py fail "$ID" "The render did not finish (${{ needs.render.result }}). Tap Build again to retry."
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           pattern: piece-*

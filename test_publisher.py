@@ -176,3 +176,34 @@ class VideoCheck(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NewtonReels(unittest.TestCase):
+    def entry(self, status, id="e1"):
+        return {"id": id, "status": status, "topic": "How a Wire Rope Hoist Works", "updated": "2026-12-17T12:00:00Z",
+                "description": "The drum winds the wire rope to lift the hook block."}
+
+    def test_only_approved_entries_join_the_queue(self):
+        state = {"videos": {}}
+        p.sync_site(state, CFG, [self.entry("approved"), self.entry("ready", "e2"), self.entry("published", "e3")])
+        self.assertEqual(list(state["videos"]), ["site:e1"])
+        item = state["videos"]["site:e1"]
+        self.assertEqual((item["status"], item["site_id"]), ("queued", "e1"))
+        self.assertIn("#ElectricHoist", item["caption"])
+
+    def test_queued_item_is_not_reset_but_failed_one_starts_over(self):
+        state = {"videos": {"site:e1": {"status": "queued", "youtube_id": "Y"}, "site:e2": {"status": "failed", "youtube_id": "Z"}}}
+        p.sync_site(state, CFG, [self.entry("approved"), self.entry("approved", "e2")])
+        self.assertEqual(state["videos"]["site:e1"]["youtube_id"], "Y")
+        self.assertNotIn("youtube_id", state["videos"]["site:e2"])
+
+    def test_done_moves_drive_files_but_not_site_items(self):
+        drive, calls = FakeDrive(), []
+        old, p.site_status = p.site_status, lambda item, s, **kw: calls.append((s, kw["youtube_url"]))
+        try:
+            p.done(drive, "f1", {}, CFG["drive_folders"], "published")
+            p.done(drive, "site:e1", {"site_id": "e1", "youtube_id": "Y"}, CFG["drive_folders"], "published")
+        finally:
+            p.site_status = old
+        self.assertEqual(len(drive.moves), 1)
+        self.assertEqual(calls, [("published", "https://youtube.com/shorts/Y")])

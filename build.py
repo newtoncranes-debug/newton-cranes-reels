@@ -15,9 +15,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from publisher import ApiError, http, notify
+from publisher import SITE, ApiError, notify, site
 
-SITE = "https://vishalviswan.pro/newton-reels/api.php"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
 BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
@@ -26,10 +25,6 @@ CARD_EP = "title 'EPISODE {}', sub = the title, split over two lines if long; it
 CARD_PLAIN = ("no episode number this time: keep the card's place and style but show only the title (no 'EPISODE' line, "
               "nothing about episodes anywhere), over the line that introduces the topic")
 CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:*)"
-
-
-def site(action, method="GET", **kw):
-    return http(method, f"{SITE}?a={action}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
 
 
 def set_status(e, status, **extra):

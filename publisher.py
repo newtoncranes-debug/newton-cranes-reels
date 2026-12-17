@@ -347,6 +347,71 @@ class Instagram:
 
 # ---------------------------------------------------------------- main flow
 
+# ---------------------------------------------------------------- Newton Reels site (vishalviswan.pro) and YouTube upload
+
+SITE = "https://vishalviswan.pro/newton-reels/api.php"
+
+
+def site(action, method="GET", **kw):
+    return http(method, f"{SITE}?a={action}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
+
+
+def site_status(item, status, **extra):
+    if not DRY_RUN:
+        site("bot_status", "POST", json={"id": item["site_id"], "status": status, **extra})
+
+
+def site_download(entry_id, path):
+    with requests.get(f"{SITE}?a=bot_video&id={entry_id}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()},
+                      stream=True, timeout=600) as r:
+        if not r.ok:
+            raise BadVideo(f"download from the Newton Reels page failed ({r.status_code})")
+        with open(path, "wb") as f:
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+
+
+def sync_site(state, cfg, entries):
+    """Approved Newton Reels join the queue as 'site:<id>' items and go out at the next slot, like Drive videos."""
+    items = state["videos"]
+    for e in entries:
+        key, old = "site:" + e["id"], items.get("site:" + e["id"])
+        if e["status"] != "approved" or (old and old["status"] != "failed"):
+            continue  # a failed one that was rebuilt and approved again starts over
+        items[key] = {"name": e["topic"], "created": e["updated"], "status": "queued", "attempts": 0,
+                      "site_id": e["id"], "title": e["topic"], "description": e["description"], "sort_key": e["updated"],
+                      "caption": build_caption(e["topic"], e["description"], cfg)}
+
+
+class YouTube:
+    """Uploads to the channel with an OAuth refresh token made once by yt_auth.py."""
+
+    def __init__(self):
+        try:
+            r = http("POST", "https://oauth2.googleapis.com/token", data={
+                "client_id": os.environ["YT_CLIENT_ID"], "client_secret": os.environ["YT_CLIENT_SECRET"],
+                "refresh_token": os.environ["YT_REFRESH_TOKEN"], "grant_type": "refresh_token"})
+        except ApiError as e:
+            raise ApiError(f"YouTube sign-in no longer works; run yt_auth.py again and update YT_REFRESH_TOKEN. {e}")
+        self.h = {"Authorization": f"Bearer {r['access_token']}"}
+
+    def upload(self, path, title, description):
+        """Returns (video id, privacy YouTube actually set)."""
+        meta = {"snippet": {"title": title[:100], "description": description[:5000], "categoryId": "27"},  # 27 = Education
+                "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}}
+        r = requests.post("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                          headers={**self.h, "X-Upload-Content-Type": "video/mp4",
+                                   "X-Upload-Content-Length": str(os.path.getsize(path))}, json=meta, timeout=60)
+        if not r.ok:
+            raise ApiError(f"YouTube upload start -> {r.status_code}: {r.text[:300]}")
+        with open(path, "rb") as f:
+            r = requests.put(r.headers["Location"], data=f, headers={**self.h, "Content-Type": "video/mp4"}, timeout=1800)
+        if not r.ok:
+            raise ApiError(f"YouTube upload -> {r.status_code}: {r.text[:300]}")
+        v = r.json()
+        return v["id"], v.get("status", {}).get("privacyStatus", "?")
+
+
 def load_state():
     if os.path.exists(STATE_PATH):
         with open(STATE_PATH, encoding="utf-8") as f:
@@ -415,6 +480,18 @@ def sync(state, cfg, drive, inbox_files, videos):
             notify(f"YouTube Short '{v['title']}' has no file in the Drive Inbox yet. Upload the original MP4 to publish it.")
 
 
+def done(drive, fid, item, folders, outcome, note=""):
+    """Files a finished video: Drive videos move to Published/Failed; Newton Reels update their entry on the site."""
+    if not item.get("site_id"):
+        drive.move(fid, folders["inbox"], folders[outcome])
+        return
+    yt = f"https://youtube.com/shorts/{item['youtube_id']}" if item.get("youtube_id") else ""
+    try:
+        site_status(item, outcome, note=note, youtube_url=yt)
+    except (ApiError, requests.RequestException) as e:
+        print("Could not update the Newton Reels page:", e)
+
+
 def run(state, cfg):
     folders = cfg["drive_folders"]
     ig = Instagram(os.environ["IG_TOKEN"], cfg["instagram_user_id"], cfg["graph_version"])
@@ -432,10 +509,15 @@ def run(state, cfg):
     videos = youtube_uploads(os.environ["YT_API_KEY"], cfg["youtube_channel_id"])
     print(f"Drive Inbox: {len(inbox)} video file(s) {[f['name'] for f in inbox]}; YouTube: {len(videos)} public upload(s)")
     sync(state, cfg, drive, inbox, videos)
+    if os.environ.get("REELS_TOKEN") and os.environ.get("YT_REFRESH_TOKEN"):  # approved Reels wait until YouTube is set up
+        try:
+            sync_site(state, cfg, site("bot_list"))
+        except (ApiError, requests.RequestException) as e:  # the site being down must not stop Drive videos
+            print("Newton Reels page unreachable:", e)
     save_state(state)
 
     inbox_ids = {f["id"] for f in inbox}
-    ready = sorted(((fid, i) for fid, i in state["videos"].items() if i["status"] == "queued" and fid in inbox_ids),
+    ready = sorted(((fid, i) for fid, i in state["videos"].items() if i["status"] == "queued" and (fid in inbox_ids or i.get("site_id"))),
                    key=lambda x: x[1]["sort_key"])
     print(f"{len(ready)} video(s) ready in queue")
     if not ready:
@@ -447,22 +529,34 @@ def run(state, cfg):
             key = norm(item["title"])
             if len(key) >= 8 and any(key in c for c in captions):
                 item["status"] = "published_manually"
-                drive.move(fid, folders["inbox"], folders["published"])
+                done(drive, fid, item, folders, "published")
                 print(f"Already on Instagram, skipping: {item['title']}")
                 continue
 
             try:
-                path = os.path.join(tmp, fid + os.path.splitext(item["name"])[1])
-                drive.download(fid, path)
-                path = ensure_compatible(path)
+                if item.get("site_id"):
+                    path = os.path.join(tmp, item["site_id"] + ".mp4")
+                    site_download(item["site_id"], path)
+                else:
+                    path = os.path.join(tmp, fid + os.path.splitext(item["name"])[1])
+                    drive.download(fid, path)
+                original, path = path, ensure_compatible(path)
             except BadVideo as e:
                 item.update(status="failed", last_error=str(e))
-                drive.move(fid, folders["inbox"], folders["failed"])
+                done(drive, fid, item, folders, "failed", note=f"Can't publish: {e}")
                 notify(f"'{item['name']}' cannot be published: {e}. "
                        f"{'' if DRY_RUN else 'Moved to Failed; '}the next video will be used.", error=True)
                 continue
 
             try:
+                if item.get("site_id") and not item.get("youtube_id") and not DRY_RUN:
+                    site_status(item, "publishing")
+                    vid, privacy = YouTube().upload(original, item["title"], item.get("description", ""))
+                    item["youtube_id"] = vid  # saved at once so a retry never uploads twice
+                    save_state(state)
+                    if privacy != "public":
+                        notify(f"YouTube kept '{item['title']}' {privacy} (normal until the API audit is approved). "
+                               f"Make it public in YouTube Studio: https://studio.youtube.com/video/{vid}/edit")
                 container = ig.upload(path, item["caption"])
                 wait = 0 if DRY_RUN else slot_wait_seconds(now())
                 if wait:
@@ -477,7 +571,7 @@ def run(state, cfg):
                 item["last_error"] = str(e)[:500]
                 if item["attempts"] >= MAX_ATTEMPTS:
                     item["status"] = "failed"
-                    drive.move(fid, folders["inbox"], folders["failed"])
+                    done(drive, fid, item, folders, "failed", note=f"Publishing failed {MAX_ATTEMPTS} times: {str(e)[:300]}")
                     notify(f"Gave up on '{item['title']}' after {MAX_ATTEMPTS} failed slots. Moved to Failed.\n{e}", error=True)
                 else:
                     notify(f"Publishing '{item['title']}' failed (attempt {item['attempts']}/{MAX_ATTEMPTS}); "
@@ -485,8 +579,9 @@ def run(state, cfg):
                 return
 
             item.update(status="published", ig_media_id=media_id, permalink=link, published_at=now().isoformat())
-            drive.move(fid, folders["inbox"], folders["published"])
-            notify(f"✅ Published: {item['title']}\n{link}")
+            done(drive, fid, item, folders, "published")
+            yt = f"\nYouTube: https://youtube.com/shorts/{item['youtube_id']}" if item.get("site_id") else ""
+            notify(f"✅ Published: {item['title']}\n{link}{yt}")
             return
 
 

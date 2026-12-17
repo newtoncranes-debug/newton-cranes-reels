@@ -138,6 +138,14 @@ class Sync(unittest.TestCase):
         self.assertEqual(self.state["videos"]["f1"]["status"], "waiting")
 
 
+class Spec(unittest.TestCase):
+    def test_full_range_phone_video_is_accepted(self):
+        probe = {"format": {"format_name": "mov,mp4,m4a,3gp,3g2,mj2", "duration": "30", "size": "20000000", "bit_rate": "8000000"},
+                 "streams": [{"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuvj420p", "avg_frame_rate": "30/1", "width": 1080},
+                             {"codec_type": "audio", "codec_name": "aac", "sample_rate": "48000"}]}
+        self.assertEqual(p.problems(probe), [])
+
+
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
 class VideoCheck(unittest.TestCase):
     def make(self, tmp, name, *args):

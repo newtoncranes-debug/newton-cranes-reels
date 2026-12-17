@@ -197,7 +197,7 @@ def problems(p):
         issues.append("container " + fmt.get("format_name", "?"))
     if v.get("codec_name") not in ("h264", "hevc"):
         issues.append("video codec " + str(v.get("codec_name")))
-    if v.get("pix_fmt") != "yuv420p":
+    if v.get("pix_fmt") not in ("yuv420p", "yuvj420p"):  # yuvj = full-range 4:2:0, common from phones; Instagram accepts it
         issues.append("pixel format " + str(v.get("pix_fmt")))
     if not 23 <= fps_of(v) <= 60:
         issues.append(f"frame rate {fps_of(v):.2f}")
@@ -447,7 +447,8 @@ def run(state, cfg):
             except BadVideo as e:
                 item.update(status="failed", last_error=str(e))
                 drive.move(fid, folders["inbox"], folders["failed"])
-                notify(f"'{item['name']}' cannot be published: {e}. Moved to Failed; the next video will be used.", error=True)
+                notify(f"'{item['name']}' cannot be published: {e}. "
+                       f"{'' if DRY_RUN else 'Moved to Failed; '}the next video will be used.", error=True)
                 continue
 
             try:

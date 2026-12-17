@@ -1,1 +1,19 @@
-{}
+{
+  "started_at": "2026-12-17T08:58:49.072841+05:30",
+  "videos": {
+    "14wLrQlz6nVGi0PArFQE8gOxVkK6ToqtL": {
+      "name": "What is an EOT Crane How It Works in 30 Seconds.mp4.mp4",
+      "created": "2026-12-17T02:48:40.579Z",
+      "md5": "422da79b7f2e1dde4a07d02bec7ba26f",
+      "duration": 42.599,
+      "status": "queued",
+      "attempts": 1,
+      "youtube_id": "Zm79H00kKgs",
+      "title": "What is an EOT Crane? | How It Works in 30 Seconds! 🏗️",
+      "sort_key": "2026-12-12T13:14:18Z",
+      "caption": "What is an EOT Crane? | How It Works in 30 Seconds! 🏗️\n\nMeet the EOT Crane (Electric Overhead Travelling Crane)!\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #OverheadCrane",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18099023615179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+    }
+  },
+  "reminded": []
+}

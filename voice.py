@@ -54,8 +54,13 @@ def tts(text, key, path):
 def transcribe(path):
     """[(word, start, end)] from faster-whisper; imported here so tests don't need it."""
     from faster_whisper import WhisperModel
+    import numpy as np
+    import soxr
+    with wave.open(path, "rb") as w:  # our own 16-bit mono WAV; passing samples skips PyAV, whose API keeps changing
+        pcm = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+        audio = soxr.resample(pcm, w.getframerate(), 16000).astype(np.float32)
     model = WhisperModel("small.en", device="cpu", compute_type="int8")
-    segs, _ = model.transcribe(path, word_timestamps=True, language="en")
+    segs, _ = model.transcribe(audio, word_timestamps=True, language="en")
     return [(w.word.strip(), w.start, w.end) for s in segs for w in s.words]
 
 

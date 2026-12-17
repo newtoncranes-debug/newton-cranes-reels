@@ -48,6 +48,11 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
 
+def file_stem(name):
+    """File name without extension(s); Windows often hides extensions, so 'x.mp4.mp4' happens."""
+    return re.sub(r"(\.(mp4|mov|m4v))+$", "", name, flags=re.I)
+
+
 def parse_duration(iso):
     """YouTube ISO-8601 duration (PT1M5S) -> seconds."""
     m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", iso)
@@ -129,10 +134,13 @@ def build_caption(title, description, cfg):
 def match(item, videos, used):
     """Returns (video, None) or (None, reason why not)."""
     free = [v for v in videos if v["id"] not in used]
-    stem = norm(os.path.splitext(item["name"])[0])
+    stem = norm(file_stem(item["name"]))
     by_name = [v for v in free if norm(v["title"]) == stem]
     if len(by_name) == 1:
         return by_name[0], None
+    partial = [v for v in free if len(stem) >= 10 and stem in norm(v["title"])]
+    if not by_name and len(partial) == 1:
+        return partial[0], None
     if item.get("duration") is None:
         return None, "Google Drive has not finished processing the video yet"
     cands = [v for v in free if abs(v["duration"] - item["duration"]) <= 1.5]
@@ -380,7 +388,7 @@ def sync(state, cfg, drive, inbox_files, videos):
             item.update(status="queued", youtube_id=video["id"], title=video["title"], sort_key=video["published"],
                         caption=build_caption(video["title"], video["description"], cfg))
         elif now() - parse_time(item["created"]) > FALLBACK_AFTER:
-            title = re.sub(r"[_\-]+", " ", os.path.splitext(item["name"])[0])
+            title = re.sub(r"[_\-]+", " ", file_stem(item["name"]))
             item.update(status="queued", title=title, sort_key=item["created"], caption=build_caption(title, "", cfg))
             notify_once(item, "fallback", f"'{item['name']}': {reason}. Queued with a caption made from the file name.")
         else:

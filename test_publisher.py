@@ -67,6 +67,19 @@ class Matching(unittest.TestCase):
         v, _ = p.match({**self.item, "name": "Inside a 10T Hoist.mp4"}, [vid("a", "Inside a 10T Hoist #shorts", 9)], set())
         self.assertEqual(v["id"], "a")
 
+    def test_by_title_double_extension_and_emoji(self):
+        videos = [vid("a", "What is an EOT Crane? | How It Works in 30 Seconds! 🏗️", 30),
+                  vid("b", "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11 #engineeringexplained", 30)]
+        v, _ = p.match({**self.item, "name": "What is an EOT Crane How It Works in 30 Seconds.mp4.mp4"}, videos, set())
+        self.assertEqual(v["id"], "a")
+        v, _ = p.match({**self.item, "name": "What Are End Carriages in an EOT Crane Episode 11.mp4"}, videos, set())
+        self.assertEqual(v["id"], "b")
+
+    def test_partial_title(self):
+        videos = [vid("a", "What Are End Carriages in an EOT Crane? | Episode 11", 30), vid("b", "Hoist basics", 30)]
+        v, _ = p.match({**self.item, "name": "End Carriages in an EOT Crane.MP4"}, videos, set())
+        self.assertEqual(v["id"], "a")
+
     def test_by_duration(self):
         v, _ = p.match(self.item, [vid("a", "x", 45), vid("b", "y", 30)], set())
         self.assertEqual(v["id"], "a")

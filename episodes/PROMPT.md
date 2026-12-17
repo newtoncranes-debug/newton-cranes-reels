@@ -25,5 +25,6 @@ Rules: technically accurate, never invent specs or numbers, label illustrative e
 
 ## Check before you finish
 - Render stills at the start of every phrase and at key moments: `node tools/render.mjs . stills <t1> <t2> ... --out stills` (times in seconds; phrase start times are in src/words.js). Open each JPG with the Read tool and look: is the subject framed and visible, is text readable and not overlapping subtitles or the logo, does the picture match what is being said? Fix and re-check until every still is right.
+- Then check the whole film for script errors: render a still every 0.5 s from 0 to the end (DUR in src/words.js), e.g. `node tools/render.mjs . stills 0 0.5 1 1.5 ... --out stills/all`. The command stops with "PAGE ERROR" at the first time that throws; fix it and run again until every time renders. A single error anywhere ruins the whole video.
 - Finally run `node tools/render.mjs . events`; it must succeed (it writes events.json).
 Then stop. Reply with one line per phrase saying what is on screen.

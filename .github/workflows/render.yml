@@ -53,7 +53,7 @@ jobs:
             node tools/render.mjs . video --fps 60 --workers $(nproc) $(python ../../build.py piece . 16 ${{ matrix.i }}) \
               --out "$out" 2>&1 | tee render.log && [ -s "$out" ] && exit 0
             # error text as an annotation: readable on the run page without signing in
-            echo "::error title=Piece ${{ matrix.i }}, try $try::$(grep -v '^w[0-9]' render.log | tail -c 600 | tr '\n' ' ')"
+            echo "::error title=Piece ${{ matrix.i }}, try $try::$( (grep -v 'Failed to load resource' render.log | grep -m3 -E 'PAGE ERROR|console:|Error:' || tail -c 600 render.log) | cut -c1-400 | tr '\n' ' ')"
           done
           exit 1
       - uses: actions/upload-artifact@v4

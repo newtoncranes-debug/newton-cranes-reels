@@ -23,11 +23,12 @@
       "md5": "0437f18e9ddf9bcd65f4e83e9cc81371",
       "duration": 44.599,
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "youtube_id": "TiqiEWn92zQ",
       "title": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained",
       "sort_key": "2026-12-13T00:30:17Z",
-      "caption": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained\n\nHow does an EOT crane lift a 5-ton load?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist"
+      "caption": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained\n\nHow does an EOT crane lift a 5-ton load?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18099277298179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "1rJGLfGVt4s5fjkMK9O44Kccsy7KGu7ZH": {
       "name": "Why Does a Crane Load Swing? 🏗️ | Physics of Pendulum Motion | Episode 8.mp4",
@@ -136,6 +137,18 @@
       "title": "Single Girder vs Double Girder EOT Crane 🏗️ | What's the Difference? #engineeringexplained",
       "sort_key": "2026-12-13T13:00:13Z",
       "caption": "Single Girder vs Double Girder EOT Crane 🏗️ | What's the Difference?\n\nSingle Girder or Double Girder? What's the difference?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #DoubleGirderCrane #SingleGirderCrane"
+    },
+    "site:1895ff1ed38d": {
+      "name": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained",
+      "created": "2026-12-17T19:38:27+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "1895ff1ed38d",
+      "title": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained",
+      "description": "How does a wire rope hoist lift heavy loads? Discover how the motor, gearbox, rope drum, wire rope and pulley system work together to power an EOT crane.\n\nNewton Crane Industries – Engineering the Movement.\n\n#WireRopeHoist #EOTCrane #CraneEngineering #HoistMechanism #MechanicalEngineering #IndustrialEngineering #EngineeringExplained #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-17T19:38:27+00:00",
+      "caption": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained\n\nHow does a wire rope hoist lift heavy loads? Discover how the motor, gearbox, rope drum, wire rope and pulley system work together to power an EOT crane.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
+      "youtube_id": "lRqPes71TgQ"
     }
   },
   "reminded": []

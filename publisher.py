@@ -87,6 +87,8 @@ def notify(text, error=False):
     _notified_error |= error
     text = ("[DRY RUN] " if DRY_RUN else "") + ("❌ " if error else "") + text
     print("NOTIFY:", text)
+    if os.environ.get("GITHUB_ACTIONS"):  # shows on the public run page, readable without signing in
+        print(f"::{'error' if error else 'notice'}::" + text.replace("\n", " | "))
     tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if tok and chat:
         try:
@@ -553,7 +555,7 @@ def run(state, cfg):
         try:
             sync_site(state, cfg, site("bot_list"))
         except (ApiError, requests.RequestException) as e:  # the site being down must not stop Drive videos
-            print("Newton Reels page unreachable:", e)
+            print(f"::warning::Newton Reels page unreachable, approved Reels wait for the next run: {e}")
     save_state(state)
 
     inbox_ids = {f["id"] for f in inbox}

@@ -542,7 +542,7 @@ def run(state, cfg):
                 "and update the IG_TOKEN secret." if '"code":190' in str(e).replace(" ", "")
                 else "Check the account is still Business/Creator and linked to the Facebook Page, and the token's permissions.")
         notify(f"Instagram health check failed. {hint}\n{e}", error=True)
-        return
+        ig = None  # YouTube uploads still go out; Instagram waits until the account works again
 
     drive = Drive(os.environ["GDRIVE_SA_JSON"])
     inbox = drive.list(folders["inbox"])
@@ -563,7 +563,7 @@ def run(state, cfg):
     youtube_pass(state, ready())
     ready = ready()  # a Newton Reel joins the Instagram queue once it is on YouTube
     print(f"{len(ready)} video(s) ready in queue")
-    if not ready:
+    if not ready or not ig:
         return
 
     captions = [norm(c) for c in ig.recent_captions()]

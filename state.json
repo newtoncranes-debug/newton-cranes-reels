@@ -22,13 +22,13 @@
       "created": "2026-12-17T03:51:52.932Z",
       "md5": "0437f18e9ddf9bcd65f4e83e9cc81371",
       "duration": 44.599,
-      "status": "queued",
-      "attempts": 2,
+      "status": "failed",
+      "attempts": 3,
       "youtube_id": "TiqiEWn92zQ",
       "title": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained",
       "sort_key": "2026-12-13T00:30:17Z",
       "caption": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained\n\nHow does an EOT crane lift a 5-ton load?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
-      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18099355220179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18099438671179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "1rJGLfGVt4s5fjkMK9O44Kccsy7KGu7ZH": {
       "name": "Why Does a Crane Load Swing? 🏗️ | Physics of Pendulum Motion | Episode 8.mp4",
@@ -161,6 +161,18 @@
       "sort_key": "2026-12-18T21:33:24+00:00",
       "caption": "Wire Rope Hoist vs Chain Hoist 🏗️ | What's the Difference?\n\nWire rope hoist or chain hoist — how are they different? Discover their working principles, construction and common industrial applications.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
       "youtube_id": "M99j2m7gG_8"
+    },
+    "site:f79c235fec49": {
+      "name": "What Is a Crane Hook Block? 🏗️ | How It Works",
+      "created": "2026-12-19T09:30:26+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "f79c235fec49",
+      "title": "What Is a Crane Hook Block? 🏗️ | How It Works",
+      "description": "What connects a crane's wire rope hoist to the load? Discover the hook block, its pulley sheaves, lifting hook and how these components work together during lifting.\n\nNewton Crane Industries – Engineering the Movement.\n\n#CraneHookBlock #CraneHook #WireRopeHoist #EOTCrane #CraneEngineering #MechanicalEngineering #EngineeringExplained #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-19T09:30:26+00:00",
+      "caption": "What Is a Crane Hook Block? 🏗️ | How It Works\n\nWhat connects a crane's wire rope hoist to the load? Discover the hook block, its pulley sheaves, lifting hook and how these components work together during lifting.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
+      "youtube_id": "TMatL8YQMN8"
     }
   },
   "reminded": []

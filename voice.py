@@ -117,7 +117,7 @@ def shift(words, t0):
     return [[[w, round(a - t0, 2), round(b - t0, 2)] for w, a, b in ln] for ln in words]
 
 
-def cut_to_script(wav, words, heard, lead=0.3, tail=0.5):
+def cut_to_script(wav, words, heard, lead=0.3, tail=0.5, level=650):
     """Cuts anything said before the first or after the last script word (Gemini sometimes speaks part of the
     instruction first) and shifts the word times to match. Returns (words, seconds)."""
     first, last = words[0][0][1], words[-1][-1][2]
@@ -125,6 +125,12 @@ def cut_to_script(wav, words, heard, lead=0.3, tail=0.5):
         rate, params, pcm = w.getframerate(), w.getparams(), w.readframes(w.getnframes())
     t0 = max(0.0, first - lead)
     t1 = min(len(pcm) / 2 / rate, last + tail)
+    # Gemini sometimes adds a loud noise burst just after the last word: end at the first silence instead
+    a, f = array.array("h", pcm), rate // 50
+    for i in range(int(last * rate), int(t1 * rate) - f, f):
+        if max(map(abs, a[i:i + f])) <= level:
+            t1 = i / rate
+            break
     if t0 > 0.5:
         extra = " ".join(h[0] for h in heard if h[2] <= first)
         print(f"Cut {t0:.1f}s before the script" + (f" (heard: {extra[:200]})" if extra else ""))

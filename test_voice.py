@@ -46,10 +46,20 @@ class CutToScript(unittest.TestCase):
         import tempfile, wave as wv
         path = os.path.join(tempfile.mkdtemp(), "v.wav")
         with wv.open(path, "wb") as w:
-            w.setnchannels(1); w.setsampwidth(2); w.setframerate(1000); w.writeframes(b"\x01\x00" * 20000)  # 20 s
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(1000); w.writeframes(b"\x88\x13" * 20000)  # 20 s of sound
         words = [[["How", 12.0, 12.5], ["can", 12.5, 13.0]], [["Newton", 15.0, 16.0]]]
         out, secs = v.cut_to_script(path, words, [("Say", 0.5, 1.0), ("How", 12.0, 12.5)])
         self.assertEqual(out[0][0], ["How", 0.3, 0.8])
         self.assertAlmostEqual(secs, 16.5 - 11.7, places=2)
         with wv.open(path) as w:
             self.assertEqual(w.getnframes(), 4800)
+
+    def test_drops_noise_burst_after_last_word(self):
+        import tempfile, wave as wv
+        path = os.path.join(tempfile.mkdtemp(), "v.wav")
+        loud, quiet = b"\x88\x13", b"\x00\x00"
+        with wv.open(path, "wb") as w:  # speech to 2.0 s, a short gap, then a burst like Gemini's
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(1000)
+            w.writeframes(loud * 2000 + quiet * 60 + loud * 200 + quiet * 740)
+        _, secs = v.cut_to_script(path, [[["Movement.", 1.5, 1.98]]], [("Movement.", 1.5, 1.98)])
+        self.assertLess(secs, 2.1)  # ends in the gap, before the burst at 2.06 s

@@ -21,7 +21,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   page.on('pageerror', e => { console.error('PAGE ERROR', e.message); process.exit(1); });
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/index.html?${Q}`);
+  await page.goto(`http://127.0.0.1:${port}/index.html?${Q}`, { timeout: 120000 }); // 4 Chromes on software GL can take >30 s to load
   await page.waitForFunction(() => window.READY === true, null, { timeout: 120000 });
   return { browser, page };
 }

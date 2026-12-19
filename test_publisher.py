@@ -158,6 +158,9 @@ class VideoCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             good = self.make(tmp, "good.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac")
             self.assertEqual(p.ensure_compatible(good), good)
+            forced = p.ensure_compatible(good, force=True)  # after Instagram refused it: a clean re-encode
+            self.assertNotEqual(forced, good)
+            self.assertEqual(p.problems(p.probe(forced)), [])
             bad = self.make(tmp, "bad.mkv", "-c:v", "mpeg4", "-r", "15", "-c:a", "libopus")
             self.assertTrue(p.problems(p.probe(bad)))
             fixed = p.ensure_compatible(bad)

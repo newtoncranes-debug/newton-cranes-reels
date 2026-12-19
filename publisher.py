@@ -214,14 +214,16 @@ def problems(p):
     return issues
 
 
-def ensure_compatible(path):
-    issues = problems(probe(path))
+def ensure_compatible(path, force=False):
+    """force: re-encode a file that passes the checks anyway, because Instagram already refused it (ProcessingFailedError)."""
+    issues = problems(probe(path)) or (["Instagram refused the original before"] if force else [])
     if not issues:
         return path  # upload the original untouched
     print("Re-encoding because:", ", ".join(issues))
     fps = fps_of(next(s for s in probe(path)["streams"] if s["codec_type"] == "video"))
     out = path + ".fixed.mp4"
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path, "-vf", "scale='min(1920,iw)':-2",
+    cmd = ["ffmpeg", "-y", "-v", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
+           "-vf", "scale='min(1920,iw)':-2",
            "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-maxrate", "20M", "-bufsize", "40M",
            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
     if not 23 <= fps <= 60:
@@ -585,7 +587,7 @@ def run(state, cfg):
                 else:
                     path = os.path.join(tmp, fid + os.path.splitext(item["name"])[1])
                     drive.download(fid, path)
-                path = ensure_compatible(path)
+                path = ensure_compatible(path, force=item["attempts"] > 0)
             except BadVideo as e:
                 item.update(status="failed", last_error=str(e))
                 done(drive, fid, item, folders, "failed", note=f"Can't publish: {e}")

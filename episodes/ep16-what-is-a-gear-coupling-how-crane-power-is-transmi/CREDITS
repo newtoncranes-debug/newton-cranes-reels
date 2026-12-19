@@ -1,0 +1,10 @@
+What Is the Difference Between Long Travel and Cross Travel? (episode 12) — credits
+
+Voiceover: supplied by Newton Crane Industries (audio/voiceover.wav).
+Picture: made in code with three.js (MIT); crane, layout, overlay and subtitle code carried over from episodes 10–11; factory floor and steel load procedural.
+Look: the same Exploded Teardown treatment as episodes 2–11 (graphite sweep, warm key, orange accent). Lemo-Opuscar style guides (CC BY-NC 4.0) not copied.
+Lighting environment: three.js RoomEnvironment (MIT), procedural.
+Logo: the client's own transparent PNG (brand/company-logo-transparent.png).
+Fonts: Inter (SIL OFL 1.1), JetBrains Mono (SIL OFL 1.1); licences in fonts/.
+Music and sound effects: synthesized in code (mix.py, sfx_local.py); no samples used.
+Subtitle timing: estimated from the pauses and loudness of the voiceover (tools/align.py); Whisper was not run.

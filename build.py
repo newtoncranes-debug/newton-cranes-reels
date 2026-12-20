@@ -57,7 +57,7 @@ def pick(queue, now):
     """The entry to build, or None. While one is in the pipeline the rest wait."""
     if any(e["status"] in BUSY for e in queue):
         return None
-    return next((e for e in queue if e["status"] == "queued"), None)
+    return next((e for e in sorted(queue, key=lambda e: e.get("created", "")) if e["status"] == "queued"), None)  # oldest first
 
 
 def run(cmd, cwd, **kw):

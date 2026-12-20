@@ -14,6 +14,10 @@ class Pick(unittest.TestCase):
     def test_first_queued(self):
         self.assertEqual(b.pick([e("published"), e("queued", id="a"), e("queued", id="b")], NOW)["id"], "a")
 
+    def test_oldest_queued_first_whatever_the_list_order(self):
+        q = [dict(e("queued", id="ep18"), created="2026-12-20 04:47"), dict(e("queued", id="ep17"), created="2026-12-20 04:45")]
+        self.assertEqual(b.pick(q, NOW)["id"], "ep17")
+
     def test_waits_while_one_is_in_the_pipeline(self):
         for s in ("ready", "approved", "publishing", "building"):
             self.assertIsNone(b.pick([e(s), e("queued")], NOW), s)

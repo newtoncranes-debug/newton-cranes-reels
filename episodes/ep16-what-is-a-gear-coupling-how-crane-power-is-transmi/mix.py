@@ -88,6 +88,7 @@ def metal_clank(v=1.0, f=420):
     return ((x * .3 + bp(noise(.9), 1500, 6000) * np.exp(-tt / .015) * .8) * v).astype(np.float32)
 for e in EV:
     ty, t0 = e['type'], e['t']
+    e.setdefault('t1', t0 + 1.2)  # the scene sometimes leaves out a sound's end time: give it a short default
     if ty == 'explode':
         for d, p in ((0, .3), (.1, .1), (.2, -.1), (.3, -.3), (.4, 0)): add(fx, whoosh(.8, .5), t0 + d - .1, .6, p)
     elif ty == 'close': add(fx, whoosh(.9, .45), t0, .8, 0)

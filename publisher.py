@@ -201,7 +201,7 @@ def problems(p):
         issues.append("video codec " + str(v.get("codec_name")))
     if v.get("pix_fmt") not in ("yuv420p", "yuvj420p"):  # yuvj = full-range 4:2:0, common from phones; Instagram accepts it
         issues.append("pixel format " + str(v.get("pix_fmt")))
-    if not 23 <= fps_of(v) <= 60:
+    if not 23 <= fps_of(v) <= 30.5:  # above 30 fps Instagram's re-encode spreads its bitrate over twice the frames: blocky
         issues.append(f"frame rate {fps_of(v):.2f}")
     if int(v.get("width", 0)) > 1920:
         issues.append(f"width {v.get('width')}")
@@ -226,7 +226,7 @@ def ensure_compatible(path, force=False):
            "-vf", "scale='min(1920,iw)':-2",
            "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-maxrate", "20M", "-bufsize", "40M",
            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
-    if not 23 <= fps <= 60:
+    if not 23 <= fps <= 30.5:
         cmd += ["-r", "30"]
     r = subprocess.run(cmd + [out], capture_output=True, text=True)
     if r.returncode:

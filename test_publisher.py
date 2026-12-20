@@ -161,6 +161,9 @@ class VideoCheck(unittest.TestCase):
             forced = p.ensure_compatible(good, force=True)  # after Instagram refused it: a clean re-encode
             self.assertNotEqual(forced, good)
             self.assertEqual(p.problems(p.probe(forced)), [])
+            ours = self.make(tmp, "ep.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "60", "-c:a", "aac")
+            thirty = p.ensure_compatible(ours)  # our 60 fps episodes go to Instagram at 30 fps
+            self.assertAlmostEqual(p.fps_of(next(s for s in p.probe(thirty)["streams"] if s["codec_type"] == "video")), 30, 0)
             bad = self.make(tmp, "bad.mkv", "-c:v", "mpeg4", "-r", "15", "-c:a", "libopus")
             self.assertTrue(p.problems(p.probe(bad)))
             fixed = p.ensure_compatible(bad)

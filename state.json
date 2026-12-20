@@ -119,12 +119,15 @@
       "created": "2026-12-17T03:54:13.391Z",
       "md5": "966d2bac37e67cf6c50209e32a06a10e",
       "duration": 42.999,
-      "status": "queued",
+      "status": "published",
       "attempts": 0,
       "youtube_id": "p6I8N67vc1E",
       "title": "How Does a Crane Motor Work? ⚙️ | Electric Motor Explained in 30 Seconds! #engineeringexplained",
       "sort_key": "2026-12-14T02:00:28Z",
-      "caption": "How Does a Crane Motor Work? ⚙️ | Electric Motor Explained in 30 Seconds!\n\nHow does an electric motor make a crane move?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling"
+      "caption": "How Does a Crane Motor Work? ⚙️ | Electric Motor Explained in 30 Seconds!\n\nHow does an electric motor make a crane move?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "ig_media_id": "18125946379960393",
+      "permalink": "https://www.instagram.com/reel/DhLE4Ycw5A7/",
+      "published_at": "2026-12-20T19:35:36.514262+05:30"
     },
     "1MpFKGv6zWZeGtx8O3eORfBqy-hm5H_ke": {
       "name": "Single Girder vs Double Girder EOT Crane 🏗️  What's the Difference.mp4",
@@ -176,6 +179,18 @@
       "sort_key": "2026-12-19T09:30:26+00:00",
       "caption": "What Is a Crane Hook Block? 🏗️ | How It Works\n\nWhat connects a crane's wire rope hoist to the load? Discover the hook block, its pulley sheaves, lifting hook and how these components work together during lifting.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
       "youtube_id": "TMatL8YQMN8"
+    },
+    "site:42a662ba0f86": {
+      "name": "What Is a Gear Coupling? ⚙️ | How Crane Power Is Transmitted | Episode 16",
+      "created": "2026-12-20T04:00:53+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "42a662ba0f86",
+      "title": "What Is a Gear Coupling? ⚙️ | How Crane Power Is Transmitted | Episode 16",
+      "description": "How does a crane transfer rotational power between two shafts? Discover how gear couplings transmit torque and accommodate small shaft misalignments in industrial machinery.\n\nNewton Crane Industries – Engineering the Movement.\n\n#GearCoupling #CraneComponents #EOTCrane #TorqueTransmission #MechanicalEngineering #CraneEngineering #IndustrialEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-20T04:00:53+00:00",
+      "caption": "What Is a Gear Coupling? ⚙️ | How Crane Power Is Transmitted | Episode 16\n\nHow does a crane transfer rotational power between two shafts? Discover how gear couplings transmit torque and accommodate small shaft misalignments in industrial machinery.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "youtube_id": "UrUNFusduxk"
     }
   },
   "reminded": []

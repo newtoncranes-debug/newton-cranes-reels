@@ -1,14 +1,14 @@
-// What Is a Gear Coupling? How Crane Power Is Transmitted — vertical 1080x1920. Episode 16.
-// The picture is a pure function of t. Illustrative model: no real dimensions, speeds, torques, tooth counts or ratings are shown.
-// Crane, overlay and subtitle code carried over from episode 15; adds a gear coupling (hubs, sleeves, teeth) built away from the crane. Older episode code sits in never-called functions (OLD_*).
-// The episode-14 chain hoist code below is kept but hidden; the old motion / render blocks are commented out.
+// Motor vs Gearbox: What's the Difference? — vertical 1080x1920. Episode 18.
+// The picture is a pure function of t. Illustrative model: the only figures shown are example speeds labelled ILLUSTRATIVE.
+// Crane, overlay and subtitle code carried over from earlier episodes; a hero motor and a hero gearbox are built away from the crane.
+// Older episode code sits in block comments / never-called OLD_* functions.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makePost } from './post.js';
 import { clamp, lerp, seg, ss, eio, ei, eo, track, mulberry, spring } from './lib.js';
 const RND = mulberry(7);
-import { GROUPS, PARTS, CARDS, DUR, T, E, Tw, S } from './timeline.js';
+import { GROUPS, PARTS, LISTS, CARDS, DUR, T, E, Tw, S } from './timeline.js';
 
 const Q = new URLSearchParams(location.search);
 const W = innerWidth || 1080, H = innerHeight || 1920;
@@ -273,6 +273,7 @@ const hsh = part('hsh', dgHook.g);                                  // the two s
 }
 // ---------- DOUBLE GIRDER bridge ----------
 const dg = part('dg');
+const NEARWEB = { meshes: [], mat: null };          // near girder's side plates: faded out for the hoist close-ups so the hook block and switch can be seen
 const wheelsP = part('wheels', dg.g), etP = part('et', dg.g), etOut = part('etOut', dg.g), ltGear = part('ltGear', dg.g), ltMotor = part('ltMotor', dg.g);
 {
   const C = dg.g, m = dg.m, h = GTOP - GBOT;
@@ -280,12 +281,13 @@ const wheelsP = part('wheels', dg.g), etP = part('et', dg.g), etOut = part('etOu
   for (const gz of [-GZ, GZ]) {
     const g = new THREE.Group(); g.position.set(0, (GBOT + GTOP) / 2, ZD + gz); C.add(g);
     box(SPAN + .5, .05, .5, m(M.yellow), 0, h / 2 - .025, 0, g); box(SPAN + .5, .05, .5, m(M.yellow), 0, -h / 2 + .025, 0, g);
-    box(SPAN + .5, h - .1, .03, m(M.yellow), 0, 0, .235, g); box(SPAN + .5, h - .1, .03, m(M.yellow), 0, 0, -.235, g);
+    if (gz > 0) { const wm = m(M.yellow.clone()); NEARWEB.mat = wm; NEARWEB.meshes.push(box(SPAN + .5, h - .1, .03, wm, 0, 0, .235, g), box(SPAN + .5, h - .1, .03, wm, 0, 0, -.235, g)); }
+    else { box(SPAN + .5, h - .1, .03, m(M.yellow), 0, 0, .235, g); box(SPAN + .5, h - .1, .03, m(M.yellow), 0, 0, -.235, g); }
     box(SPAN + .5, .08, .07, m(M.rail), 0, h / 2 + .04, 0, g);                         // trolley rail on top
     for (const ex of [-1, 1]) box(.03, h, .5, m(M.yellow), ex * (SPAN + .5) / 2, 0, 0, g);   // girder end plates
   }
   for (const sx of [-1, 1]) box(.3, .9, 2 * GZ - .5, m(M.yellow), sx * (HS - .1), (GBOT + GTOP) / 2, ZD, C);
-  for (const sz of [1, -1]) brandPlate(m, 6.5, -2.4, (GBOT + GTOP) / 2, ZD + sz * (GZ + .252), sz < 0, C);
+  for (const sz of [1, -1]) { const bp = brandPlate(m, 6.5, -2.4, (GBOT + GTOP) / 2, ZD + sz * (GZ + .252), sz < 0, C); if (sz > 0) NEARWEB.meshes.push(bp); }
 }
 const dgT = part('dgT'), dgWheels = [], dgDrum = new THREE.Group();
 const drumP = part('drum', dgT.g);
@@ -773,13 +775,46 @@ const CAMH = track([
 // ---------- motion ----------
 const TX0 = -2;
 const kf = a => t => { if (t <= a[0][0]) return a[0][1]; for (let i = 0; i < a.length - 1; i++) if (t < a[i + 1][0]) return lerp(a[i][1], a[i + 1][1], ss(seg(t, a[i][0], a[i + 1][0]))); return a[a.length - 1][1]; };
-// crane: the hook lifts the steel bundle (phrase 0); in phrase 9 the drum pays out and winds in (hoisting) and the bridge travels; in phrase 10 the whole crane works
+/* limit-switch motion, unused
+const TXSTOP = TRIP_T + OVT_T - .15;                          // trolley (hook x) stop position with the plunger pressed
+// hook block: rises (hook), lowers (welcome), rises to the trip position (phrase 3), lowers, then rises again and is stopped by the upper limit switch (phrase 4)
+const HSTOP = TRIP_H + OVT_H, UP0 = S.p4 + 2.0, UP1 = S.height + .3;
+const HYa = kf([[0, HYL], [.3, HYL], [S.e0 - .1, 6.0], [S.welcome + .4, 6.0], [S.e1 - 1.5, 4.2], [S.p3 - .2, 4.2], [S.position, 6.45], [S.p4 + .1, 6.45], [UP0, 5.0]]);
+const HYb = kf([[S.p5 - .9, HSTOP], [S.p5 + .4, 5.4], [DUR, 5.4]]);
+const HY = t => t < UP0 ? HYa(t) : t < UP1 ? 5.0 + (HSTOP - 5.0) * (1 - Math.pow(1 - seg(t, UP0, UP1), 2.03)) : HYb(t);
+// trolley: crosses the bridge and is stopped (decelerating, plunger overtravel) after the travel limit switch is touched
+const TA = S.p5 + .4, TB = S.stop6;
+const TX = t => TX0 + (TXSTOP - TX0) * (1 - Math.pow(1 - seg(t, TA, TB), 2.7));
+const BZ = () => 0;
+const MANG = () => 0, EXG = () => 0, CUTS = [];
+const motOn = () => false, gbOn = () => false;
+const dipA = () => 0;
+const HC = [-.5, 9.0, 9.0, -2, 7.0, 0, 0, 36], WIDE = [11, 17, 21, -.5, 4.8, 0, 0, 50];
+const CAM = track([
+  [0.0, [17, 22, 24, 1.2, 4.4, 1.5, 0, 52]],                       // wide: the whole crane, hook rising
+  [2.0, [14, 18, 20, -.5, 5, 1, 0, 50]],
+  [4.2, [11, 14.5, 17, -1.5, 5.6, .5, 0, 50]],
+  [S.e1 + .2, [10, 14, 16, -1.5, 5.8, .3, 0, 50]],
+  [S.p2 + .8, HC],                                                 // meet the limit switch: close on the hoist
+  [S.p5 - .5, HC],
+  [S.p5 + .6, [-.3, 11.5, 10.5, -1, 7.5, 0, 0, 40]],               // travel limit: follow the trolley along the bridge
+  [S.far + .3, [2.2, 11.6, 11.2, 1.5, 7.6, .5, 0, 42]],
+  [S.trolley + .8, [4.2, 11.6, 11.8, 4.0, 7.6, .9, 0, 42]],
+  [S.p7 - .4, [4.2, 11.6, 11.8, 4.0, 7.6, .9, 0, 42]],
+  [S.p7 + 1.6, WIDE],                                              // payoff: the complete crane
+  [S.brand - .3, [11, 12, 21, 1, 5.8, 1.5, 0, 50]],
+  [S.brand + 1.8, [15, 12.5, 21, -.2, 8.5, 1, 0, 50]],             // crane sits low in frame under the end card
+  [DUR, [15.6, 12.8, 21.5, -.2, 8.6, 1, 0, 50]],
+]);
+const CAMM = CAM, CAMG = CAM;
+*/
+// ---- Episode 18: motor vs gearbox motion (TX0 and kf above) ----
 const HY = kf([[0, HYL], [S.a0 + .2, HYL], [S.e0 - .1, HYM], [S.rot9, HYM], [S.rot9 + 2.0, HYL], [S.lifting - .1, HYL], [S.lifting + 1.5, HYM],
   [S.p10 + 1.0, HYM], [S.p10 + 2.7, 4.4], [S.p10 + 4.1, HYM], [DUR, HYM]]);
 const TX = kf([[0, TX0], [S.p10 + .1, TX0], [S.p10 + 2.4, TX0 + 3.5], [S.p10 + 4.2, TX0 - .8], [DUR, TX0 - .8]]);
 const BZ = kf([[0, 0], [S.travelling, 0], [S.travelling + 1.7, -2.5], [S.p10 + .2, -2.5], [S.p10 + 2.6, -5], [S.p10 + 4.6, -2], [DUR, -2]]);
-// hero motor: shaft angle, faster once "too fast" is said (speed ramps from 30 to 52 rad/s; the integral of the smoothstep ramp is added)
-const MANG = t => { const x = seg(t, S.p5, S.p5 + .8); return -(30 * t + 22 * (x < 1 ? .8 * (x ** 3 - x ** 4 / 2) : .4 + (t - S.p5 - .8)) * (t > S.p5 ? 1 : 0)); };
+// hero motor: shaft angle, faster once "too fast" is said (speed ramps from 24 to 40 rad/s; the integral of the smoothstep ramp is added)
+const MANG = t => { const x = seg(t, S.p5, S.p5 + .8); return -(24 * t + 16 *(x < 1 ? .8 * (x ** 3 - x ** 4 / 2) : .4 + (t - S.p5 - .8)) * (t > S.p5 ? 1 : 0)); };
 // hero gearbox: cover lifts off and the housing opens on "comes in"; pinion turns at 7 rad/s
 const EXG = t => ss(seg(t, S.comes - .1, S.comes + 1.0));
 // cuts between the crane, the motor and the gearbox (short dip to dark)
@@ -1328,6 +1363,7 @@ function drawNote(txt, y, a) {
 // ---------- render(t) ----------
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const win = (t, a, b, f = .35) => Math.min(seg(t, a, a + f), 1 - seg(t, b - f, b));
+// ---------- Episode 18 render and sound events ----------
 window.DUR = DUR;
 window.render = t => {
   const hy = HY(t), hx = TX(t), bz = BZ(t), dx = hx + .15;
@@ -1392,14 +1428,14 @@ window.render = t => {
     texts.push({ id: 'note', text: lines.join(' '), x0: W - 400, y0: 88, x1: W - 64, y1: 116, pass: true }); }
   const tag = (txt, v, below, ...w) => drawTag(txt, v, mx(...w.map(([a, b]) => win(t, a, b, .25))), below);
   const LP = (o, x, y, z) => o.localToWorld(V0(x, y, z));
-  const pM = V(dx + 1.18, DRUMY + .55, bz), pG = V(dx + .66, DRUMY + .42, bz);
+  const pM = V(dx + 1.44, DRUMY + .5, bz), pG = V(dx + .5, DRUMY + .42, bz);
   // hook, "let's understand", "think of it this way": motor and gearbox on the crane
   if (!hon) {
     tag('MOTOR', pM, false, [2.6, S.gearbox0 - .05], [S.p2 + .3, S.e2 + .2], [S.p8, S.e8 + .3], [S.motor9 - .1, S.motor9 + 1.6]);
     tag('GEARBOX', pG, false, [S.gearbox0 - .05, S.e0 + .6], [S.p2 + .5, S.e2 + .2], [S.p8, S.e8 + .3], [S.gear9 - .1, S.lifting - .2]);
     tag('HOISTING', V(dx + .5, DRUMY + .75, bz), false, [S.lifting - .1, S.travelling - .1]);
     tag('TRAVELLING', V(7.55, 6.4, .86 + bz), false, [S.travelling - .1, S.p10 - .1]);
-    tag('MOTOR + GEARBOX', V(dx + .5, DRUMY + .75, bz), false, [S.p10 + .1, S.heavy - .1]);
+    tag('MOTOR + GEARBOX', V(dx + .5, DRUMY + .75, bz), false, [S.p10 + 1.0, S.heavy - .1]);
     tag('HEAVY LOAD', V(hx, hy - LD + LTOP + .25, bz), false, [S.heavy - .1, S.controlled - .15]);
     tag('CONTROLLED SPEED AND TORQUE', V(dx + .5, DRUMY + .75, bz), false, [S.controlled - .1, S.e10 + .3]);
   }
@@ -1420,10 +1456,10 @@ window.render = t => {
     tag('INPUT GEAR', LP(gH, -1.9, PCY + .3, .4), false, [S.reduces - .1, S.increases - .1]);
     drawSpinZ(gH, 0, PCY, .45, .95, a1, phi, 1);
     tag('OUTPUT GEAR', LP(gH, 2.2, GCY + .2, .3), false, [S.increases - .1, S.torque7 - .1]);
-    tag('MORE TORQUE', LP(gH, -2.2, GCY - .4, .3), false, [S.torque7 - .1, CUTS[2] - .2]);
+    tag('MORE TORQUE', LP(gH, -2.0, GCY - 1.7, .3), false, [S.torque7 - .1, CUTS[2] - .2]);
     drawSpinZ(gH, 0, GCY, .45, 1.6, a2, -phi * N1 / N2, -1);
     drawRPM(win(t, S.speed - .1, CUTS[2] - .15, .3), seg(t, S.speed, S.speed + .5), seg(t, S.increases - .1, S.increases + .5));
-    drawNote('A GEARBOX CREATES NO EXTRA POWER; EFFICIENCY AFFECTS OUTPUT TORQUE', 1432, win(t, S.torque7 - .1, CUTS[2] - .15, .3));
+    drawNote('A GEARBOX CREATES NO EXTRA POWER; EFFICIENCY AFFECTS OUTPUT TORQUE', 1432, win(t, S.increases - .1, CUTS[2], .25));
   }
   for (const C of CARDS) drawCard(C, t);
   drawSub(t);
@@ -1453,6 +1489,143 @@ window.EV = [];
   E_.push({ t: S.heavy, type: 'tick' }, { t: S.controlled, type: 'tick' });
   E_.push({ t: 0, type: 'music', a: S.p3, b: S.p9, end: S.brand });
 }
+/* limit-switch render, unused
+// dashed line between two world points (the predetermined position)
+function drawWLine(va, vb, a) {
+  const p = project(va), q = project(vb); if (!p.ok || !q.ok || a <= 0) return;
+  cx.save(); cx.globalAlpha = a; cx.strokeStyle = '#ffd6a0'; cx.lineWidth = 5; cx.lineCap = 'round'; cx.setLineDash([16, 10]); cx.shadowColor = 'rgba(0,0,0,.7)'; cx.shadowBlur = 8;
+  cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke(); cx.restore();
+}
+// signal travelling from va to vb: line drawn on by fraction k, pulse dots run along it
+function drawSignal(va, vb, k, a, t) {
+  const p = project(va), q = project(vb); if (!p.ok || !q.ok || a <= 0 || k <= 0) return;
+  const ex = lerp(p.x, q.x, k), ey = lerp(p.y, q.y, k);
+  cx.save(); cx.globalAlpha = a; cx.strokeStyle = ACC; cx.fillStyle = ACC; cx.lineWidth = 7; cx.lineCap = 'round'; cx.setLineDash([18, 12]); cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 10;
+  cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(ex, ey); cx.stroke(); cx.setLineDash([]);
+  for (let i = 0; i < 3; i++) { const f = ((t * 1.4 + i / 3) % 1) * k; cx.beginPath(); cx.arc(lerp(p.x, q.x, f), lerp(p.y, q.y, f), 11, 0, Math.PI * 2); cx.fill(); }
+  cx.restore();
+}
+// status pill, top centre (below the logo row)
+function drawStatus(txt, a) {
+  if (a <= 0) return;
+  cx.save(); cx.globalAlpha = a; cx.font = '800 38px Inter'; if ('letterSpacing' in cx) cx.letterSpacing = '3px';
+  const tw = cx.measureText(txt).width, w = tw + 110, h = 74, x = W / 2 - w / 2, y = 196;
+  cx.fillStyle = ACC; cx.beginPath(); cx.roundRect(x, y, w, h, 37); cx.fill();
+  cx.fillStyle = '#121316'; cx.fillRect(x + 30, y + 25, 24, 24);
+  cx.fillText(txt, x + 74, y + 50); cx.restore();
+  texts.push({ id: 'status', text: txt, x0: x, y0: y, x1: x + w, y1: y + h });
+}
+window.DUR = DUR;
+const LAMP_ON = new THREE.Color(0xff6b3d).multiplyScalar(1.7), LAMP_OFF = new THREE.Color(0x2f8f5b);
+window.render = t => {
+  const hy = HY(t), hx = TX(t), bz = BZ(t), dx = hx + .15;
+  floor.visible = false; chook.g.visible = coil.g.visible = false; chRoot.visible = false; mH.visible = gH.visible = false;
+  dg.g.position.z = bz; ropes.g.position.z = bz;
+  dgT.g.position.set(dx, 0, bz); gbx.g.position.set(dx, 0, bz); mot.g.position.set(dx, 0, bz);
+  pend.position.set(hx, hy, bz);
+  for (const w of TW) w.g.rotation.x = bz / WR;
+  for (const d of DRV) d.spin.rotation.z = bz / WR * 4;
+  const ah = hy * 2 / .31;
+  dgDrum.rotation.x = ah; gbxSp.rotation.x = ah; motSp.rotation.x = 8 * ah;
+  for (const sh of dgSh) sh.rotation.z = hy / CRP * .5;
+  const dB = DRUMY - .3, sy = hy + CSY;
+  { const p = Path(0);
+    p.to(hx - 3 * CRP, dB).to(hx - 3 * CRP, sy).arc(hx - CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx - CRP, EQY)
+     .arc(hx, EQY, CRP, Math.PI, 0).to(hx + CRP, sy).arc(hx + CSX, sy, CRP, Math.PI, 2 * Math.PI).to(hx + 3 * CRP, dB);
+    setRope(craneRope, p.pts); }
+  flowsEnd();
+  // ----- limit switches: plungers press in, lamps go from idle green to active orange -----
+  const pressH = clamp(hy - TRIP_H, 0, OVT_H), pressT = clamp(dx - TRIP_T, 0, OVT_T);
+  lswG.position.set(hx, 0, bz); tswG.position.set(dx, 0, bz);
+  { const tipY = SWY - .15 - (EXT0 - pressH); lswPlunger.position.y = tipY + EXT0 / 2; lswCap.position.set(0, tipY, .22); }
+  { const tipX = 1.28 + .11 + (EXT0 - pressT); tswPlunger.position.x = tipX - EXT0 / 2; tswCap.position.set(tipX, FY + .02, .94); }
+  const onH = pressH > .004, onT = pressT > .004, onC = onT && t >= S.system;
+  lampH.color.copy(onH ? LAMP_ON : LAMP_OFF); lampT.color.copy(onT ? LAMP_ON : LAMP_OFF); lampC.color.copy(onC ? LAMP_ON : LAMP_OFF);
+  { const wa = 1 - ss(seg(t, S.e1 + .3, S.p2 + .8)) + ss(seg(t, S.p5 - .2, S.p5 + .6));          // near girder side plates fade out for the hoist close-up
+    const a = clamp(wa); NEARWEB.mat.transparent = a < .999; NEARWEB.mat.opacity = a; NEARWEB.mat.depthWrite = a > .6; NEARWEB.mat.needsUpdate = true;
+    for (const o of NEARWEB.meshes) o.visible = a > .02; }
+  // ----- highlights -----
+  const pulse = .75 + .25 * Math.sin(t * 6);
+  const mx = (...p) => Math.max(...p);
+  const HI = {};
+  HI.lsw = mx(win(t, S.p2 + .1, S.e2 + .3, .25) * .7, win(t, S.p3, S.moving - .1, .25) * .6, win(t, S.upper - .1, S.e4, .3) * .5, win(t, S.small, S.e7 + .2, .3) * .4);
+  HI.strikeH = mx(win(t, S.moving - .1, S.position, .25) * .6, win(t, S.maximum - .1, S.e4, .25) * .5);
+  HI.tsw = mx(win(t, S.travel - .1, S.trolley - .1, .25) * .6, win(t, S.p6, S.sends, .25) * .6, win(t, S.small, S.e7 + .2, .3) * .4);
+  HI.stk = win(t, S.travel + .2, S.trolley - .1, .25) * .45;
+  HI.ctrl = win(t, S.control - .1, S.stop6 - .2, .25) * .6;
+  for (const id of Object.keys(REG)) look(id, (HI[id] || 0) * pulse * .65, 0);
+  // camera + light rig
+  const c0 = Q.get('cam') ? Q.get('cam').split(',').map(Number) : CAM(t);
+  const c = c0.slice();
+  if (Math.abs(camera.fov - (c[7] || 38)) > 1e-4) { camera.fov = c[7] || 38; camera.updateProjectionMatrix(); }
+  camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); camera.updateMatrixWorld();
+  const tgt = V(c[3], c[4], c[5]);
+  const fwd = tgt.clone().sub(camera.position).setY(0).normalize(), side = V(-fwd.z, 0, fwd.x);
+  key.position.copy(tgt).addScaledVector(fwd, -18).addScaledVector(side, -12).add(V(0, 30, 0)); key.target.position.copy(tgt).setY(Math.min(tgt.y, 6));
+  rim.position.copy(tgt).addScaledVector(fwd, 24).addScaledVector(side, 8).add(V(0, 10, 0)); rim.target.position.copy(tgt);
+  key.target.updateMatrixWorld(); rim.target.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  post.composer.render();
+  // ----- overlay -----
+  texts = [];
+  cx.clearRect(0, 0, W, H);
+  { const lines = ['ILLUSTRATIVE MODEL'];
+    cx.save(); cx.font = '500 20px JBMono'; cx.fillStyle = 'rgba(241,239,233,.42)'; cx.textAlign = 'right';
+    lines.forEach((s, i) => cx.fillText(s, W - 64, 108 + i * 28)); cx.restore();
+    texts.push({ id: 'note', text: lines.join(' '), x0: W - 400, y0: 88, x1: W - 64, y1: 116, pass: true }); }
+  const tag = (txt, v, below, ...w) => drawTag(txt, v, mx(...w.map(([a, b]) => win(t, a, b, .25))), below);
+  const pLH = V(hx, SWY, .22 + bz), pTH = V(dx + 1.28, FY + .02, .94 + bz), pHB = V(hx, hy - .55, bz), pCt = V(5.95, 7.4, GZ + .8 + bz);
+  const pHoist = V(dx + .5, DRUMY + .75, bz), pTrip = y => V(hx + .8, y, .22 + bz);
+  const yTrip = SWY - .15 - EXT0;
+  // hook
+  tag('HOOK BLOCK', pHB, true, [S.hook - .1, S.far0 + .2]);
+  tag('HOIST', pHoist, false, [S.hoist0 - .1, S.e0 + .4], [S.p4 + .9, S.upper - .05]);
+  // meet / what it is
+  tag('LIMIT SWITCH', pLH, false, [S.p2 + .1, S.moving - .1]);
+  tag('MOVING COMPONENT', pHB, true, [S.moving - .1, S.reaches3 - .1]);
+  drawWLine(V(hx - .8, yTrip, .22 + bz), pTrip(yTrip), win(t, S.predet - .1, S.p4 + 1.0, .3));
+  tag('PREDETERMINED POSITION', pTrip(yTrip), false,[S.predet - .1, S.p4 + .9]);
+  // hoist example
+  tag('UPPER LIMIT SWITCH', pLH, false, [S.upper - .05, S.reaches4 + .1]);
+  tag('SWITCH ACTIVATED', pLH, false, [S.reaches4 + .1, S.p5 - 1.0]);
+  tag('MAXIMUM PERMITTED HEIGHT', pHB, true, [S.maximum - .05, S.height + .2]);
+  drawStatus('LIFTING STOPPED', win(t, S.height - .1, S.p5 - .5, .3));
+  // trolley travel
+  tag('TRAVEL LIMIT SWITCH', pTH, false, [S.travel - .1, S.trolley - .1], [S.p6 - .1, S.activated + .8]);
+  tag('TROLLEY', V(dx, FY + .7, bz), false, [S.trolley - .1, S.p6 - .2]);
+  // signal to the control system
+  drawSignal(pTH, V(5.95, 6.95, GZ + .8 + bz), seg(t, S.sends, S.system), win(t, S.sends - .1, S.p7 - .2, .3), t);
+  tag('CONTROL SYSTEM', pCt, false, [S.control - .1, S.p7 - .2]);
+  drawStatus('TROLLEY TRAVEL STOPPED', win(t, S.stop6 - .1, S.p7 - .3, .3));
+  // payoff
+  ring(pLH, win(t, S.small, S.e7 + .2, .3), t); ring(pTH, win(t, S.small, S.e7 + .2, .3), t);
+  drawNote('A LIMIT SWITCH DOES NOT REPLACE THE BRAKE OR OTHER', 1380, win(t, S.big - .1, S.e7 + .3, .3));
+  drawNote('REQUIRED SAFETY PROTECTIONS. ARRANGEMENTS VARY BY DESIGN.', 1412, win(t, S.big - .1, S.e7 + .3, .3));
+  for (const Ls of LISTS) drawList(Ls, t);
+  for (const C of CARDS) drawCard(C, t);
+  drawSub(t);
+  { const lw = 88, lh = lw * LOGO.height / LOGO.width, x = 60, y = 70;      // company logo, top left, 88 px wide
+    cx.save(); cx.shadowColor = 'rgba(0,0,0,.6)'; cx.shadowBlur = 8; cx.drawImage(LOGO, x, y, lw, lh); cx.restore();
+    texts.push({ id: 'logo', text: 'logo', x0: x, y0: y, x1: x + lw, y1: y + lh, pass: true }); }
+};
+window.TEXTS = t => { window.render(t); return texts; };
+window.CUES = GROUPS.map(g => ({ t0: g.t0, t1: g.t1, text: g.text }));
+window.EV = [];
+{
+  const E_ = window.EV, up = (a, b) => E_.push({ t: a, t1: b, type: 'motor', kind: 'hoist' });
+  for (const C of CARDS) E_.push({ t: C.t0, type: 'card' });
+  up(.3, S.e0 - .1);                                                                            // hook rises
+  E_.push({ t: S.hook, type: 'tick' }, { t: S.e1 + .1, type: 'whoosh' });
+  E_.push({ t: S.p2 + .5, type: 'tick' }, { t: S.p3 + .3, type: 'tick' }, { t: S.moving, type: 'tick' }, { t: S.predet, type: 'tick' });
+  up(S.p3 - .2, S.position);                                                                    // rises to the trip position
+  up(UP0 - 1.8, UP0); up(UP0 + .1, UP1 - .5);                                                    // lowers, rises again and is stopped
+  E_.push({ t: S.upper, type: 'tick' }, { t: S.reaches4 + .05, type: 'clack' }, { t: S.height, type: 'tick' });
+  E_.push({ t: S.p5 - .1, type: 'whoosh' }, { t: S.travel, type: 'tick' }, { t: TA, t1: S.activated + 1.5, type: 'motor', kind: 'ct' });
+  E_.push({ t: S.activated + .05, type: 'clack' }, { t: S.sends, type: 'tick' }, { t: S.system, type: 'tick' }, { t: S.stop6, type: 'tick' });
+  E_.push({ t: S.p7 - .2, type: 'whoosh' }, { t: S.big, type: 'tick' });
+  E_.push({ t: 0, type: 'music', a: S.p2, b: S.p4, end: S.brand });
+}
+*/
 /* old episode-16 render, unused
 window.render = t => {
   const hy = HY(t), hx = TX(t), bz = BZ(t), dx = hx + .15;

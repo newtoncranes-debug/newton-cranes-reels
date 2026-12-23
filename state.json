@@ -105,11 +105,12 @@
       "md5": "0242b382b081b77d15e19f281d8963e9",
       "duration": 44.599,
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "youtube_id": "omK8ByL8XUY",
       "title": "How Do Crane Wheels Carry Tons of Weight? 🏗️ | Crane Explained | Episode 10 #engineeringexplained",
       "sort_key": "2026-12-16T14:00:18Z",
-      "caption": "How Do Crane Wheels Carry Tons of Weight? 🏗️ | Crane Explained | Episode 10\n\nHow can small crane wheels support such massive loads? Discover how weight travels from the hoist through the bridge and end carriages to the runway rails.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist"
+      "caption": "How Do Crane Wheels Carry Tons of Weight? 🏗️ | Crane Explained | Episode 10\n\nHow can small crane wheels support such massive loads? Discover how weight travels from the hoist through the bridge and end carriages to the runway rails.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100064684179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "13232BXk2yaWpZmwqoMzH-uKFatmdWsxL": {
       "name": "What Happens If You Overload a Crane 🏗️  Crane Safety Explained  Episode 9.mp4",
@@ -215,6 +216,18 @@
       "sort_key": "2026-12-22T06:31:23+00:00",
       "caption": "How Does a Crane Limit Switch Work? 🏗️ | Crane Safety Explained | Episode 17\n\nWhat prevents a crane hook or trolley from travelling beyond its permitted limits? Discover how limit switches detect movement positions and help protect crane mechanisms.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #CraneSafety",
       "youtube_id": "2yZ1B8wS-es"
+    },
+    "site:447963c08fd6": {
+      "name": "Motor vs Gearbox ⚙️ | What's the Difference? | Crane Engineering Explained | Episode 18",
+      "created": "2026-12-22T21:51:51+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "447963c08fd6",
+      "title": "Motor vs Gearbox ⚙️ | What's the Difference? | Crane Engineering Explained | Episode 18",
+      "description": "A crane motor and gearbox work together, but they perform very different jobs. Discover how the motor produces rotation and how the gearbox adjusts speed and torque for crane movement.\n\nNewton Crane Industries – Engineering the Movement.\n\n#ElectricMotor #Gearbox #Torque #GearRatio #EOTCrane #CraneEngineering #MechanicalEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-22T21:51:51+00:00",
+      "caption": "Motor vs Gearbox ⚙️ | What's the Difference? | Crane Engineering Explained | Episode 18\n\nA crane motor and gearbox work together, but they perform very different jobs. Discover how the motor produces rotation and how the gearbox adjusts speed and torque for crane movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "youtube_id": "AhwQX9G58YY"
     }
   },
   "reminded": []

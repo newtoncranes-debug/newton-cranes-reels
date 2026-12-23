@@ -22,13 +22,14 @@
       "created": "2026-12-17T03:51:52.932Z",
       "md5": "0437f18e9ddf9bcd65f4e83e9cc81371",
       "duration": 44.599,
-      "status": "failed",
-      "attempts": 3,
+      "status": "queued",
+      "attempts": 1,
       "youtube_id": "TiqiEWn92zQ",
       "title": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained",
       "sort_key": "2026-12-13T00:30:17Z",
       "caption": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained\n\nHow does an EOT crane lift a 5-ton load?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
-      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18099438671179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100158455179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}",
+      "notes_sent": []
     },
     "1rJGLfGVt4s5fjkMK9O44Kccsy7KGu7ZH": {
       "name": "Why Does a Crane Load Swing? 🏗️ | Physics of Pendulum Motion | Episode 8.mp4",
@@ -104,13 +105,16 @@
       "created": "2026-12-17T04:01:02.530Z",
       "md5": "0242b382b081b77d15e19f281d8963e9",
       "duration": 44.599,
-      "status": "queued",
+      "status": "published",
       "attempts": 1,
       "youtube_id": "omK8ByL8XUY",
       "title": "How Do Crane Wheels Carry Tons of Weight? 🏗️ | Crane Explained | Episode 10 #engineeringexplained",
       "sort_key": "2026-12-16T14:00:18Z",
       "caption": "How Do Crane Wheels Carry Tons of Weight? 🏗️ | Crane Explained | Episode 10\n\nHow can small crane wheels support such massive loads? Discover how weight travels from the hoist through the bridge and end carriages to the runway rails.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist",
-      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100064684179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100064684179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}",
+      "ig_media_id": "17883771819564965",
+      "permalink": "https://www.instagram.com/reel/DhS0pK1NUrt/",
+      "published_at": "2026-12-23T19:47:32.652646+05:30"
     },
     "13232BXk2yaWpZmwqoMzH-uKFatmdWsxL": {
       "name": "What Happens If You Overload a Crane 🏗️  Crane Safety Explained  Episode 9.mp4",
@@ -228,6 +232,18 @@
       "sort_key": "2026-12-22T21:51:51+00:00",
       "caption": "Motor vs Gearbox ⚙️ | What's the Difference? | Crane Engineering Explained | Episode 18\n\nA crane motor and gearbox work together, but they perform very different jobs. Discover how the motor produces rotation and how the gearbox adjusts speed and torque for crane movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
       "youtube_id": "AhwQX9G58YY"
+    },
+    "site:fc0ed2bf496d": {
+      "name": "How Does an EOT Crane Move? 🏗️ | Long Travel Mechanism Explained | Episode 19",
+      "created": "2026-12-23T05:28:20+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "fc0ed2bf496d",
+      "title": "How Does an EOT Crane Move? 🏗️ | Long Travel Mechanism Explained | Episode 19",
+      "description": "How does a massive EOT crane travel across a factory? Discover how travel motors, gearboxes, drive shafts, crane wheels and runway rails work together to move the entire crane.\n\nNewton Crane Industries – Engineering the Movement.\n\n#LongTravel #EOTCrane #CraneMechanism #CraneWheels #Gearbox #CraneEngineering #MechanicalEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-23T05:28:20+00:00",
+      "caption": "How Does an EOT Crane Move? 🏗️ | Long Travel Mechanism Explained | Episode 19\n\nHow does a massive EOT crane travel across a factory? Discover how travel motors, gearboxes, drive shafts, crane wheels and runway rails work together to move the entire crane.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "youtube_id": "mvzLoAKeAf0"
     }
   },
   "reminded": []

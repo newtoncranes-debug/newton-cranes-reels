@@ -184,6 +184,57 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class RefusedUpload(unittest.TestCase):
+    def slot(self, refuse=(), publish_fails=False):
+        """Runs one slot with videos A, B, C queued. Returns (titles tried, state)."""
+        from unittest import mock
+        tried = []
+
+        class IG:
+            def __init__(self, *a): pass
+            def username(self): return "x"
+            def recent_captions(self): return []
+
+            def upload(self, path, caption):
+                tried.append(caption)
+                if caption in refuse:
+                    raise p.ApiError("ProcessingFailedError")
+                return "container"
+
+            def publish(self, container):
+                if publish_fails:
+                    raise p.ApiError("timeout")
+                return "media", "link"
+
+        class Drive(FakeDrive):
+            def __init__(self, *a): super().__init__()
+            def list(self, folder): return [{"id": c, "name": c + ".mp4"} for c in "ABC"]
+            def download(self, fid, path): pass
+
+        state = {"videos": {c: {"name": c + ".mp4", "title": c, "caption": c, "status": "queued", "attempts": 0,
+                                "sort_key": c} for c in "ABC"}}
+        cfg = dict(CFG, instagram_user_id="1", graph_version="v", youtube_channel_id="c")
+        env = {"IG_TOKEN": "t", "GDRIVE_SA_JSON": "{}", "YT_API_KEY": "k", "REELS_TOKEN": ""}
+        with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=False, youtube_uploads=lambda *a: [],
+                                 sync=lambda *a: None, save_state=lambda s: None, youtube_pass=lambda *a: None,
+                                 ensure_compatible=lambda path, force=False: path, slot_wait_seconds=lambda t: 0,
+                                 notify=lambda *a, **k: None), mock.patch.dict(os.environ, env):
+            p.run(state, cfg)
+        return tried, state["videos"]
+
+    def test_next_video_takes_the_slot(self):
+        tried, v = self.slot(refuse="A")
+        self.assertEqual(tried, ["A", "B"])
+        self.assertEqual((v["A"]["status"], v["A"]["attempts"], v["B"]["status"]), ("queued", 1, "published"))
+
+    def test_outage_stops_after_two(self):
+        tried, v = self.slot(refuse="ABC")
+        self.assertEqual((tried, v["C"]["attempts"]), (["A", "B"], 0))
+
+    def test_error_after_upload_does_not_post_another(self):
+        self.assertEqual(self.slot(publish_fails=True)[0], ["A"])
+
+
 class NewtonReels(unittest.TestCase):
     def entry(self, status, id="e1"):
         return {"id": id, "status": status, "topic": "How a Wire Rope Hoist Works", "updated": "2026-12-17T12:00:00Z",

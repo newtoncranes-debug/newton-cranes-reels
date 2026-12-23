@@ -571,6 +571,7 @@ def run(state, cfg):
         return
 
     captions = [norm(c) for c in ig.recent_captions()]
+    refused = 0
     with tempfile.TemporaryDirectory() as tmp:
         for fid, item in ready:
             key = norm(item["title"])
@@ -595,6 +596,7 @@ def run(state, cfg):
                        f"{'' if DRY_RUN else 'Moved to Failed; '}the next video will be used.", error=True)
                 continue
 
+            container = None
             try:
                 container = ig.upload(path, item["caption"])
                 wait = 0 if DRY_RUN else slot_wait_seconds(now())
@@ -615,7 +617,12 @@ def run(state, cfg):
                 else:
                     notify(f"Publishing '{item['title']}' failed (attempt {item['attempts']}/{MAX_ATTEMPTS}); "
                            f"will retry next slot.\n{e}", error=True)
-                return
+                refused += 1
+                # Past the upload it may be live despite the error, so a second video could double-post the slot.
+                # Two refusals in one slot look like an Instagram outage: keep the other videos' tries.
+                if container or refused == 2:
+                    return
+                continue
 
             item.update(status="published", ig_media_id=media_id, permalink=link, published_at=now().isoformat())
             done(drive, fid, item, folders, "published")

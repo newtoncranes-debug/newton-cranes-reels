@@ -85,11 +85,12 @@
       "md5": "c684b01399c13e739be24257b4df0208",
       "duration": 39.499,
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "youtube_id": "6R5J0_CRQDw",
       "title": "Long Travel vs Cross Travel 🏗️ | How EOT Cranes Move | Episode 12 #engineeringexplained",
       "sort_key": "2026-12-17T14:00:24Z",
-      "caption": "Long Travel vs Cross Travel 🏗️ | How EOT Cranes Move | Episode 12\n\nHow does an EOT crane move in different directions? Discover the difference between Long Travel (LT) and Cross Travel (CT), and how both movements help position heavy loads inside a factory.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling"
+      "caption": "Long Travel vs Cross Travel 🏗️ | How EOT Cranes Move | Episode 12\n\nHow does an EOT crane move in different directions? Discover the difference between Long Travel (LT) and Cross Travel (CT), and how both movements help position heavy loads inside a factory.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100350302179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "1hoaNBPVoi9TNVfDXaHYHTtUnpKVs25BU": {
       "name": "What Are End Carriages in an EOT Crane 🏗️  Episode 11.mp4",
@@ -97,11 +98,12 @@
       "md5": "fc6757a725fc000d2080b0e0e0e3c51d",
       "duration": 42.999,
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "youtube_id": "EeUMGVaB7PI",
       "title": "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11 #engineeringexplained",
       "sort_key": "2026-12-17T01:30:25Z",
-      "caption": "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11\n\nWhat connects an EOT crane's bridge girders to its travelling wheels? Discover the role of end carriages, travel motors, gearboxes and wheels in crane movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling"
+      "caption": "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11\n\nWhat connects an EOT crane's bridge girders to its travelling wheels? Discover the role of end carriages, travel motors, gearboxes and wheels in crane movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100348607179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "1aavJ20S6SOmFLevI5bJqt_d7bms_P1oL": {
       "name": "How Do Crane Wheels Carry Tons of Weight 🏗️  Crane Explained  Episode 10.mp4",
@@ -259,6 +261,18 @@
       "sort_key": "2026-12-23T15:39:16+00:00",
       "caption": "How Does a Crane Trolley Move? 🏗️ | Cross Travel Mechanism Explained | Episode 20\n\nHow does an EOT crane move its hook sideways? Discover how the cross-travel motor, gearbox and trolley wheels work together to move the hoist across the crane bridge.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist",
       "youtube_id": "GYcorC6QeVg"
+    },
+    "site:e3e746bb8f21": {
+      "name": "How Does a Crane Rope Drum Work? 🏗️ | Rope Drum Explained | Episode 21",
+      "created": "2026-12-24T06:59:40+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "e3e746bb8f21",
+      "title": "How Does a Crane Rope Drum Work? 🏗️ | Rope Drum Explained | Episode 21",
+      "description": "Where does all the wire rope go when a crane lifts a load? Discover how the rope drum winds and releases the rope to raise and lower the hook safely.\nNewton Crane Industries – Engineering the Movement.\n#RopeDrum #WireRopeHoist #EOTCrane #CraneHoist #CraneEngineering #MechanicalEngineering #IndustrialEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-24T06:59:40+00:00",
+      "caption": "How Does a Crane Rope Drum Work? 🏗️ | Rope Drum Explained | Episode 21\n\nWhere does all the wire rope go when a crane lifts a load? Discover how the rope drum winds and releases the rope to raise and lower the hook safely. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
+      "youtube_id": "jsJ9m7YLSD4"
     }
   },
   "reminded": []

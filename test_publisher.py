@@ -32,8 +32,8 @@ class Helpers(unittest.TestCase):
 
     def test_slot_wait(self):
         at = lambda h, m: datetime(2026, 12, 17, h, m, tzinfo=p.IST)
-        self.assertEqual(p.slot_wait_seconds(at(6, 50)), 600)    # cron on time: wait for 07:00
-        self.assertEqual(p.slot_wait_seconds(at(7, 20)), 0)      # cron late: publish now
+        self.assertEqual(p.slot_wait_seconds(at(5, 20)), 600)    # cron on time: wait for 05:30
+        self.assertEqual(p.slot_wait_seconds(at(6, 20)), 0)      # cron late: publish now
         self.assertEqual(p.slot_wait_seconds(at(17, 25)), 300)
         self.assertEqual(p.slot_wait_seconds(at(12, 0)), 0)      # manual run: publish now
         self.assertEqual(p.slot_wait_seconds(at(23, 50)), 0)

@@ -2,9 +2,9 @@ name: Publish Reel
 
 on:
   schedule:
-    # Times are UTC. Starts 10 min early because GitHub often runs late; the script waits for 07:00 / 17:30 IST.
+    # Times are UTC. Starts 10 min early because GitHub often runs late; the script waits for 05:30 / 17:30 IST.
     # One video a day per platform: the second run only posts where the first one did not.
-    - cron: "20 1 * * *"   # 06:50 IST
+    - cron: "50 23 * * *"  # 05:20 IST (23:50 UTC the day before)
     - cron: "50 11 * * *"  # 17:20 IST
   workflow_dispatch:       # "Run workflow" button: publishes the next video now
     inputs:

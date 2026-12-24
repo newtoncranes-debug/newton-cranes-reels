@@ -1,4 +1,4 @@
-"""Newton Cranes: publish videos from a Google Drive folder as Instagram Reels, one a day at 07:00 IST.
+"""Newton Cranes: publish videos from a Google Drive folder as Instagram Reels, one a day at 05:30 IST.
 
 Runs on GitHub Actions twice a day (see .github/workflows/publish.yml): the 17:30 IST run only posts where
 nothing went out that day, so at most one video a day goes to Instagram and one to YouTube.
@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
-SLOTS = [(7, 0), (17, 30)]
+SLOTS = [(5, 30), (17, 30)]
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(ROOT, "state.json")
 DRIVE = "https://www.googleapis.com/drive/v3"

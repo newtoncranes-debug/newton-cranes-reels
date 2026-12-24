@@ -1,6 +1,7 @@
-"""Newton Cranes: publish videos from a Google Drive folder as Instagram Reels at 07:00 and 19:00 IST.
+"""Newton Cranes: publish videos from a Google Drive folder as Instagram Reels, one a day at 07:00 IST.
 
-Runs on GitHub Actions twice a day (see .github/workflows/publish.yml). One video per run.
+Runs on GitHub Actions twice a day (see .github/workflows/publish.yml): the 17:30 IST run only posts where
+nothing went out that day, so at most one video a day goes to Instagram and one to YouTube.
 The queue and history live in state.json, which the workflow commits back after each run.
 """
 import json
@@ -15,12 +16,13 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no daylight saving
-SLOTS = [(7, 0), (19, 0)]
+SLOTS = [(7, 0), (17, 30)]
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(ROOT, "state.json")
 DRIVE = "https://www.googleapis.com/drive/v3"
 YT = "https://www.googleapis.com/youtube/v3"
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
+MANUAL = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"  # the "Run workflow" button ignores the daily limit
 MAX_ATTEMPTS = 3          # failed slots before a video is moved to Failed/
 FALLBACK_AFTER = timedelta(hours=24)  # wait this long for a YouTube match before using the filename as caption
 
@@ -158,6 +160,12 @@ def match(item, videos, used):
 
 
 # ---------------------------------------------------------------- scheduling
+
+def posted_today(state, field):
+    """True when a scheduled run has nothing left to do today for that platform (field: published_at or youtube_at)."""
+    today = now().date().isoformat()
+    return not MANUAL and any(i.get(field, "").startswith(today) for i in state["videos"].values())
+
 
 def slot_wait_seconds(t):
     """Seconds until a slot that starts within the next 15 minutes; 0 means publish now."""
@@ -505,7 +513,7 @@ def youtube_pass(state, ig_ready):
     oldest-first Instagram queue, so Instagram catches up on the Drive backlog without holding YouTube back."""
     todo = sorted((i for i in state["videos"].values() if i.get("site_id") and i["status"] == "queued"
                    and not i.get("youtube_id")), key=lambda i: i["sort_key"])
-    if not todo or DRY_RUN:
+    if not todo or DRY_RUN or posted_today(state, "youtube_at"):
         return
     item = todo[0]
     try:
@@ -526,7 +534,7 @@ def youtube_pass(state, ig_ready):
             notify(f"YouTube upload of '{item['title']}' failed (try {item['yt_attempts']}/{MAX_ATTEMPTS}); "
                    f"will retry next slot.\n{e}", error=True)
         return
-    item["youtube_id"] = vid
+    item.update(youtube_id=vid, youtube_at=now().isoformat())
     save_state(state)  # at once, so a retry never uploads twice
     ahead = sum(1 for _, i in ig_ready if i["sort_key"] < item["sort_key"])
     wait = f"Instagram: {ahead} older video(s) go first." if ahead else "Instagram: next in line."
@@ -569,13 +577,20 @@ def run(state, cfg):
     print(f"{len(ready)} video(s) ready in queue")
     if not ready or not ig:
         return
+    if posted_today(state, "published_at"):
+        print("Instagram already has today's video")
+        return
 
     captions = [norm(c) for c in ig.recent_captions()]
+    on_instagram = lambda i: len(norm(i["title"])) >= 8 and any(norm(i["title"]) in c for c in captions)
+    today = now().date().isoformat()
+    if not MANUAL and any(i.get("unsure_on") == today and on_instagram(i) for _, i in ready):
+        print("This morning's video went live despite the error")
+        return
     refused = 0
     with tempfile.TemporaryDirectory() as tmp:
         for fid, item in ready:
-            key = norm(item["title"])
-            if len(key) >= 8 and any(key in c for c in captions):
+            if on_instagram(item):
                 item["status"] = "published_manually"
                 done(drive, fid, item, folders, "published")
                 print(f"Already on Instagram, skipping: {item['title']}")
@@ -610,6 +625,8 @@ def run(state, cfg):
             except (ApiError, requests.RequestException) as e:
                 item["attempts"] += 1
                 item["last_error"] = str(e)[:500]
+                if container:
+                    item["unsure_on"] = now().date().isoformat()  # may be live anyway; the next slot checks
                 if item["attempts"] >= MAX_ATTEMPTS:
                     item["status"] = "failed"
                     done(drive, fid, item, folders, "failed", note=f"Publishing failed {MAX_ATTEMPTS} times: {str(e)[:300]}")

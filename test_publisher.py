@@ -34,7 +34,7 @@ class Helpers(unittest.TestCase):
         at = lambda h, m: datetime(2026, 12, 17, h, m, tzinfo=p.IST)
         self.assertEqual(p.slot_wait_seconds(at(6, 50)), 600)    # cron on time: wait for 07:00
         self.assertEqual(p.slot_wait_seconds(at(7, 20)), 0)      # cron late: publish now
-        self.assertEqual(p.slot_wait_seconds(at(18, 55)), 300)
+        self.assertEqual(p.slot_wait_seconds(at(17, 25)), 300)
         self.assertEqual(p.slot_wait_seconds(at(12, 0)), 0)      # manual run: publish now
         self.assertEqual(p.slot_wait_seconds(at(23, 50)), 0)
 
@@ -185,15 +185,15 @@ if __name__ == "__main__":
 
 
 class RefusedUpload(unittest.TestCase):
-    def slot(self, refuse=(), publish_fails=False):
-        """Runs one slot with videos A, B, C queued. Returns (titles tried, state)."""
+    def slot(self, refuse=(), publish_fails=False, captions=(), manual=False, **b):
+        """Runs one slot with videos A, B, C queued (b: extra fields of B). Returns (titles tried, state)."""
         from unittest import mock
         tried = []
 
         class IG:
             def __init__(self, *a): pass
             def username(self): return "x"
-            def recent_captions(self): return []
+            def recent_captions(self): return captions
 
             def upload(self, path, caption):
                 tried.append(caption)
@@ -213,9 +213,10 @@ class RefusedUpload(unittest.TestCase):
 
         state = {"videos": {c: {"name": c + ".mp4", "title": c, "caption": c, "status": "queued", "attempts": 0,
                                 "sort_key": c} for c in "ABC"}}
+        state["videos"]["B"].update(b)
         cfg = dict(CFG, instagram_user_id="1", graph_version="v", youtube_channel_id="c")
         env = {"IG_TOKEN": "t", "GDRIVE_SA_JSON": "{}", "YT_API_KEY": "k", "REELS_TOKEN": ""}
-        with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=False, youtube_uploads=lambda *a: [],
+        with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=False, MANUAL=manual, youtube_uploads=lambda *a: [],
                                  sync=lambda *a: None, save_state=lambda s: None, youtube_pass=lambda *a: None,
                                  ensure_compatible=lambda path, force=False: path, slot_wait_seconds=lambda t: 0,
                                  notify=lambda *a, **k: None), mock.patch.dict(os.environ, env):
@@ -233,6 +234,42 @@ class RefusedUpload(unittest.TestCase):
 
     def test_error_after_upload_does_not_post_another(self):
         self.assertEqual(self.slot(publish_fails=True)[0], ["A"])
+
+    def test_one_video_a_day(self):
+        today, yesterday = p.now().isoformat(), (p.now() - timedelta(days=1)).isoformat()
+        posted = {"status": "published", "published_at": today}
+        self.assertEqual(self.slot(**posted)[0], [])
+        self.assertEqual(self.slot(manual=True, **posted)[0], ["A"])  # the "Run workflow" button still posts
+        self.assertEqual(self.slot(status="published", published_at=yesterday)[0], ["A"])
+
+    def test_morning_error_that_went_live_counts_as_todays_video(self):
+        b = {"title": "Crane wheels", "unsure_on": p.now().date().isoformat()}
+        self.assertEqual(self.slot(captions=["crane wheels tags"], **b)[0], [])
+        self.assertEqual(self.slot(**b)[0], ["A"])  # not live: the evening slot posts
+
+
+class YouTubeDaily(unittest.TestCase):
+    def test_evening_only_uploads_if_the_morning_did_not(self):
+        from unittest import mock
+        uploaded, fail = [], [True]
+
+        class YT:
+            def upload(self, path, title, description):
+                if fail.pop() if fail else False:
+                    raise p.ApiError("down")
+                uploaded.append(title)
+                return "id" + title, "public"
+
+        state = {"videos": {c: {"title": c, "site_id": c, "status": "queued", "sort_key": c} for c in "AB"}}
+        with mock.patch.multiple(p, YouTube=YT, DRY_RUN=False, MANUAL=False, site_download=lambda *a: None,
+                                 site_status=lambda *a, **k: None, save_state=lambda s: None, notify=lambda *a, **k: None):
+            p.youtube_pass(state, [])  # morning fails
+            p.youtube_pass(state, [])  # evening retries the same video
+            p.youtube_pass(state, [])  # nothing more today
+            self.assertEqual(uploaded, ["A"])
+            state["videos"]["A"]["youtube_at"] = (p.now() - timedelta(days=1)).isoformat()
+            p.youtube_pass(state, [])  # next day
+        self.assertEqual(uploaded, ["A", "B"])
 
 
 class NewtonReels(unittest.TestCase):

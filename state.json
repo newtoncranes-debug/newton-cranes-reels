@@ -22,14 +22,17 @@
       "created": "2026-12-17T03:51:52.932Z",
       "md5": "0437f18e9ddf9bcd65f4e83e9cc81371",
       "duration": 44.599,
-      "status": "queued",
+      "status": "published",
       "attempts": 1,
       "youtube_id": "TiqiEWn92zQ",
       "title": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained",
       "sort_key": "2026-12-13T00:30:17Z",
       "caption": "How Does an EOT Crane Lift 5 Tons? 🏗️ | Crane Engineering Explained\n\nHow does an EOT crane lift a 5-ton load?\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
       "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100158455179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}",
-      "notes_sent": []
+      "notes_sent": [],
+      "ig_media_id": "18142324654640428",
+      "permalink": "https://www.instagram.com/reel/DhUGwnWou94/",
+      "published_at": "2026-12-24T07:45:04.807578+05:30"
     },
     "1rJGLfGVt4s5fjkMK9O44Kccsy7KGu7ZH": {
       "name": "Why Does a Crane Load Swing? 🏗️ | Physics of Pendulum Motion | Episode 8.mp4",
@@ -244,6 +247,18 @@
       "sort_key": "2026-12-23T05:28:20+00:00",
       "caption": "How Does an EOT Crane Move? 🏗️ | Long Travel Mechanism Explained | Episode 19\n\nHow does a massive EOT crane travel across a factory? Discover how travel motors, gearboxes, drive shafts, crane wheels and runway rails work together to move the entire crane.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
       "youtube_id": "mvzLoAKeAf0"
+    },
+    "site:b262824a7795": {
+      "name": "How Does a Crane Trolley Move? 🏗️ | Cross Travel Mechanism Explained | Episode 20",
+      "created": "2026-12-23T15:39:16+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "b262824a7795",
+      "title": "How Does a Crane Trolley Move? 🏗️ | Cross Travel Mechanism Explained | Episode 20",
+      "description": "How does an EOT crane move its hook sideways? Discover how the cross-travel motor, gearbox and trolley wheels work together to move the hoist across the crane bridge.\n\nNewton Crane Industries – Engineering the Movement.\n\n#CrossTravel #CraneTrolley #EOTCrane #CraneMechanism #CraneEngineering #MechanicalEngineering #IndustrialEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-23T15:39:16+00:00",
+      "caption": "How Does a Crane Trolley Move? 🏗️ | Cross Travel Mechanism Explained | Episode 20\n\nHow does an EOT crane move its hook sideways? Discover how the cross-travel motor, gearbox and trolley wheels work together to move the hoist across the crane bridge.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist",
+      "youtube_id": "GYcorC6QeVg"
     }
   },
   "reminded": []

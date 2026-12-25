@@ -1,0 +1,1 @@
+{ "name": "eot-electric-motor-render", "private": true, "type": "module", "dependencies": { "three": "0.170.0", "playwright-core": "1.63.0" } }

@@ -97,13 +97,16 @@
       "created": "2026-12-17T04:02:30.709Z",
       "md5": "fc6757a725fc000d2080b0e0e0e3c51d",
       "duration": 42.999,
-      "status": "queued",
+      "status": "published",
       "attempts": 1,
       "youtube_id": "EeUMGVaB7PI",
       "title": "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11 #engineeringexplained",
       "sort_key": "2026-12-17T01:30:25Z",
       "caption": "What Are End Carriages in an EOT Crane? 🏗️ | Episode 11\n\nWhat connects an EOT crane's bridge girders to its travelling wheels? Discover the role of end carriages, travel motors, gearboxes and wheels in crane movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
-      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100348607179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100348607179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}",
+      "ig_media_id": "17918409207575483",
+      "permalink": "https://www.instagram.com/reel/DhWe7UyJid9/",
+      "published_at": "2026-12-25T05:54:49.993181+05:30"
     },
     "1aavJ20S6SOmFLevI5bJqt_d7bms_P1oL": {
       "name": "How Do Crane Wheels Carry Tons of Weight 🏗️  Crane Explained  Episode 10.mp4",
@@ -273,6 +276,19 @@
       "sort_key": "2026-12-24T06:59:40+00:00",
       "caption": "How Does a Crane Rope Drum Work? 🏗️ | Rope Drum Explained | Episode 21\n\nWhere does all the wire rope go when a crane lifts a load? Discover how the rope drum winds and releases the rope to raise and lower the hook safely. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
       "youtube_id": "jsJ9m7YLSD4"
+    },
+    "site:ba7d6e080237": {
+      "name": "Why Doesn't a Crane Load Twist the Rope? 🏗️ | Swivel Hook Explained | Episode 22",
+      "created": "2026-12-24T19:13:22+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "ba7d6e080237",
+      "title": "Why Doesn't a Crane Load Twist the Rope? 🏗️ | Swivel Hook Explained | Episode 22",
+      "description": "A hanging load can turn, so why doesn't the crane rope twist up with it? Discover how a swivel bearing in the hook block lets the hook rotate safely.\nNewton Crane Industries – Engineering the Movement.\n#CraneHook #HookBlock #SwivelHook #EOTCrane #CraneEngineering #MechanicalEngineering #IndustrialEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-24T19:13:22+00:00",
+      "caption": "Why Doesn't a Crane Load Twist the Rope? 🏗️ | Swivel Hook Explained | Episode 22\n\nA hanging load can turn, so why doesn't the crane rope twist up with it? Discover how a swivel bearing in the hook block lets the hook rotate safely. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
+      "youtube_id": "XnLohM2hVwE",
+      "youtube_at": "2026-12-25T05:53:33.213911+05:30"
     }
   },
   "reminded": []

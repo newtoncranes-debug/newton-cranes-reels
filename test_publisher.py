@@ -285,6 +285,12 @@ class NewtonReels(unittest.TestCase):
         self.assertEqual((item["status"], item["site_id"]), ("queued", "e1"))
         self.assertIn("#ElectricHoist", item["caption"])
 
+    def test_instagram_first_skips_the_backlog(self):
+        state = {"videos": {}}
+        vip = dict(self.entry("approved", "vip"), topic="Unload a Train? 🏗️", updated="2026-12-26T00:00:00Z")
+        p.sync_site(state, dict(CFG, instagram_first=["Unload a Train?"]), [self.entry("approved"), vip])
+        self.assertEqual(min(state["videos"].values(), key=lambda i: i["sort_key"])["site_id"], "vip")
+
     def test_queued_item_is_not_reset_but_failed_one_starts_over(self):
         state = {"videos": {"site:e1": {"status": "queued", "youtube_id": "Y"}, "site:e2": {"status": "failed", "youtube_id": "Z"}}}
         p.sync_site(state, CFG, [self.entry("approved"), self.entry("approved", "e2")])

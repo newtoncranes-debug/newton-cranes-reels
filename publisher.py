@@ -388,12 +388,14 @@ def site_download(entry_id, path):
 def sync_site(state, cfg, entries):
     """Approved Newton Reels join the queue as 'site:<id>' items and go out at the next slot, like Drive videos."""
     items = state["videos"]
+    first = {norm(t) for t in cfg.get("instagram_first", [])}  # these titles skip the backlog
     for e in entries:
         key, old = "site:" + e["id"], items.get("site:" + e["id"])
         if e["status"] != "approved" or (old and old["status"] != "failed"):
             continue  # a failed one that was rebuilt and approved again starts over
         items[key] = {"name": e["topic"], "created": e["updated"], "status": "queued", "attempts": 0,
-                      "site_id": e["id"], "title": e["topic"], "description": e["description"], "sort_key": e["updated"],
+                      "site_id": e["id"], "title": e["topic"], "description": e["description"],
+                      "sort_key": "" if norm(e["topic"]) in first else e["updated"],
                       "caption": build_caption(e["topic"], e["description"], cfg)}
 
 

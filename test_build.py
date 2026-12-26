@@ -22,6 +22,11 @@ class Pick(unittest.TestCase):
         for s in ("ready", "approved", "publishing", "building"):
             self.assertIsNone(b.pick([e(s), e("queued")], NOW), s)
 
+    def test_episode_label_comes_from_the_title_or_script(self):
+        self.assertEqual(b.episode_label({"topic": "Jib Crane | Episode 23", "script": "Welcome to Episode 23."}), 23)
+        self.assertEqual(b.episode_label({"topic": "Hook Block", "script": "Hi.\nWelcome to episode 15 of our series"}), 15)
+        self.assertEqual(b.episode_label({"topic": "Unload 10 Tonnes From a Train?", "script": "x", "episode": 24}), 0)
+
     def test_slug(self):
         self.assertEqual(b.slug("What Is a Wire Rope Hoist?"), "what-is-a-wire-rope-hoist")
 

@@ -53,6 +53,12 @@ def slug(topic):
     return re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-")[:50].rstrip("-") or "episode"
 
 
+def episode_label(e):
+    """The number for the title card, read from the title or script ('Episode 24'); 0 when neither has one."""
+    m = re.search(r"\bepisode\s+(\d+)", f"{e['topic']}\n{e['script']}", re.I)
+    return int(m.group(1)) if m else 0
+
+
 def pick(queue, now):
     """The entry to build, or None. While one is in the pipeline the rest wait."""
     if any(e["status"] in BUSY for e in queue):
@@ -80,7 +86,7 @@ def scene(folder):
 def build(e):
     """Returns (label, folder). label is the episode number shown in the video, or 0 for a Short without one."""
     eps = episodes()  # folder numbers are an internal counter; only the label is shown
-    label = int(e.get("episode") or 0)
+    label = episode_label(e)
     mine = [n for n, f in eps.items() if entry_id(f) == e["id"]]
     if not mine:  # folders built before .entry reached the repo: match by title
         mine = [n for n, f in eps.items() if not entry_id(f) and f.endswith("-" + slug(e["topic"]))]

@@ -84,13 +84,16 @@
       "created": "2026-12-17T04:04:10.525Z",
       "md5": "c684b01399c13e739be24257b4df0208",
       "duration": 39.499,
-      "status": "queued",
+      "status": "published",
       "attempts": 1,
       "youtube_id": "6R5J0_CRQDw",
       "title": "Long Travel vs Cross Travel 🏗️ | How EOT Cranes Move | Episode 12 #engineeringexplained",
       "sort_key": "2026-12-17T14:00:24Z",
       "caption": "Long Travel vs Cross Travel 🏗️ | How EOT Cranes Move | Episode 12\n\nHow does an EOT crane move in different directions? Discover the difference between Long Travel (LT) and Cross Travel (CT), and how both movements help position heavy loads inside a factory.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
-      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100350302179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100350302179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}",
+      "ig_media_id": "18027849071972933",
+      "permalink": "https://www.instagram.com/reel/DhZDVgGMacM/",
+      "published_at": "2026-12-26T05:51:31.782652+05:30"
     },
     "1hoaNBPVoi9TNVfDXaHYHTtUnpKVs25BU": {
       "name": "What Are End Carriages in an EOT Crane 🏗️  Episode 11.mp4",
@@ -289,6 +292,19 @@
       "caption": "Why Doesn't a Crane Load Twist the Rope? 🏗️ | Swivel Hook Explained | Episode 22\n\nA hanging load can turn, so why doesn't the crane rope twist up with it? Discover how a swivel bearing in the hook block lets the hook rotate safely. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling",
       "youtube_id": "XnLohM2hVwE",
       "youtube_at": "2026-12-25T05:53:33.213911+05:30"
+    },
+    "site:5a68623b740a": {
+      "name": "How Can One Workstation Have Its Own Crane? 🏗️ | Jib Crane Explained | Episode 23",
+      "created": "2026-12-25T23:44:42+00:00",
+      "status": "queued",
+      "attempts": 0,
+      "site_id": "5a68623b740a",
+      "title": "How Can One Workstation Have Its Own Crane? 🏗️ | Jib Crane Explained | Episode 23",
+      "description": "How can one worker lift heavy parts without waiting for the big overhead crane? Discover how a jib crane uses a swinging arm and a moving hoist to serve a single workstation.\nNewton Crane Industries – Engineering the Movement.\n#JibCrane #MaterialHandling #CraneTypes #Workshop #CraneEngineering #MechanicalEngineering #IndustrialEngineering #NewtonCraneIndustries #Shorts",
+      "sort_key": "2026-12-25T23:44:42+00:00",
+      "caption": "How Can One Workstation Have Its Own Crane? 🏗️ | Jib Crane Explained | Episode 23\n\nHow can one worker lift heavy parts without waiting for the big overhead crane? Discover how a jib crane uses a swinging arm and a moving hoist to serve a single workstation. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #JibCrane #OverheadCrane",
+      "youtube_id": "CyCFz6vgO4A",
+      "youtube_at": "2026-12-26T05:49:47.856474+05:30"
     }
   },
   "reminded": []

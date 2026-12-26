@@ -185,7 +185,7 @@ if __name__ == "__main__":
 
 
 class RefusedUpload(unittest.TestCase):
-    def slot(self, refuse=(), publish_fails=False, captions=(), manual=False, **b):
+    def slot(self, refuse=(), publish_fails=False, captions=(), manual=False, first=(), **b):
         """Runs one slot with videos A, B, C queued (b: extra fields of B). Returns (titles tried, state)."""
         from unittest import mock
         tried = []
@@ -214,6 +214,7 @@ class RefusedUpload(unittest.TestCase):
         state = {"videos": {c: {"name": c + ".mp4", "title": c, "caption": c, "status": "queued", "attempts": 0,
                                 "sort_key": c} for c in "ABC"}}
         state["videos"]["B"].update(b)
+        state["instagram_first"] = list(first)
         cfg = dict(CFG, instagram_user_id="1", graph_version="v", youtube_channel_id="c")
         env = {"IG_TOKEN": "t", "GDRIVE_SA_JSON": "{}", "YT_API_KEY": "k", "REELS_TOKEN": ""}
         with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=False, MANUAL=manual, youtube_uploads=lambda *a: [],
@@ -227,6 +228,10 @@ class RefusedUpload(unittest.TestCase):
         tried, v = self.slot(refuse="A")
         self.assertEqual(tried, ["A", "B"])
         self.assertEqual((v["A"]["status"], v["A"]["attempts"], v["B"]["status"]), ("queued", 1, "published"))
+
+    def test_reels_put_first_on_the_page_go_first(self):
+        self.assertEqual(self.slot(refuse="ABC", first="CB")[0], ["C", "B"])
+        self.assertEqual(self.slot(first=["gone"])[0], ["A"])  # a reel that no longer waits changes nothing
 
     def test_outage_stops_after_two(self):
         tried, v = self.slot(refuse="ABC")

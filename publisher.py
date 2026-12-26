@@ -510,6 +510,28 @@ def done(drive, fid, item, folders, outcome, note=""):
         print("Could not update the Newton Reels page:", e)
 
 
+def ig_order(state):
+    """Sort key for (id, item) pairs: reels put first on the Newton Reels page, then oldest first."""
+    first = state.get("instagram_first", [])
+    return lambda x: (first.index(x[0]) if x[0] in first else len(first), x[1]["sort_key"])
+
+
+def push_instagram(state):
+    """Shows the Instagram queue and the posted reels on the Newton Reels page."""
+    if DRY_RUN or not os.environ.get("REELS_TOKEN"):
+        return
+    videos = state["videos"].items()
+    queue = sorted((x for x in videos if x[1]["status"] == "queued"), key=ig_order(state))
+    ended = sorted((x for x in videos if x[1]["status"] in ("published", "published_manually", "failed")),
+                   key=lambda x: x[1].get("published_at", ""), reverse=True)
+    try:
+        site("bot_instagram", "POST", json={"items": [
+            {"key": k, "title": i.get("title") or i["name"], "status": i["status"], "attempts": i["attempts"],
+             "link": i.get("permalink", "")} for k, i in queue + ended]})
+    except (ApiError, requests.RequestException) as e:
+        print("Could not update the Instagram queue on the Newton Reels page:", e)
+
+
 def youtube_pass(state, ig_ready):
     """Uploads the oldest approved Newton Reel to YouTube (one per run). Its Instagram copy waits its turn in the
     oldest-first Instagram queue, so Instagram catches up on the Drive backlog without holding YouTube back."""
@@ -538,8 +560,9 @@ def youtube_pass(state, ig_ready):
         return
     item.update(youtube_id=vid, youtube_at=now().isoformat())
     save_state(state)  # at once, so a retry never uploads twice
-    ahead = sum(1 for _, i in ig_ready if i["sort_key"] < item["sort_key"])
-    wait = f"Instagram: {ahead} older video(s) go first." if ahead else "Instagram: next in line."
+    order = ig_order(state)
+    ahead = sum(1 for x in ig_ready if order(x) < order(("site:" + item["site_id"], item)))
+    wait = f"Instagram: {ahead} other video(s) go first." if ahead else "Instagram: next in line."
     site_status(item, "published", note=f"On YouTube. {wait}", youtube_url=f"https://youtube.com/shorts/{vid}")
     private = (f"\nYouTube kept it {privacy} (normal until the API audit is approved). Make it public: "
                f"https://studio.youtube.com/video/{vid}/edit") if privacy != "public" else ""
@@ -566,6 +589,7 @@ def run(state, cfg):
     if os.environ.get("REELS_TOKEN") and os.environ.get("YT_REFRESH_TOKEN"):  # approved Reels wait until YouTube is set up
         try:
             sync_site(state, cfg, site("bot_list"))
+            state["instagram_first"] = site("bot_instagram")  # kept in state: the last known order if the page is down
         except (ApiError, requests.RequestException) as e:  # the site being down must not stop Drive videos
             print(f"::warning::Newton Reels page unreachable, approved Reels wait for the next run: {e}")
     save_state(state)
@@ -573,7 +597,7 @@ def run(state, cfg):
     inbox_ids = {f["id"] for f in inbox}
     ready = lambda: sorted(((fid, i) for fid, i in state["videos"].items() if i["status"] == "queued"
                             and (fid in inbox_ids or (i.get("site_id") and i.get("youtube_id")))),
-                           key=lambda x: x[1]["sort_key"])
+                           key=ig_order(state))
     youtube_pass(state, ready())
     ready = ready()  # a Newton Reel joins the Instagram queue once it is on YouTube
     print(f"{len(ready)} video(s) ready in queue")
@@ -663,6 +687,7 @@ def main():
         raise
     finally:
         save_state(state)
+        push_instagram(state)
     sys.exit(1 if _notified_error else 0)  # non-zero makes GitHub email you too
 
 

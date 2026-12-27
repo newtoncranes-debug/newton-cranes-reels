@@ -277,6 +277,45 @@ class YouTubeDaily(unittest.TestCase):
         self.assertEqual(uploaded, ["A", "B"])
 
 
+class BackupUpload(unittest.TestCase):
+    def send(self, link_works=True, dry=False):
+        """Uploads while Meta's upload host refuses everything. Returns the calls made."""
+        from unittest import mock
+        calls = []
+
+        def http(method, url, **kw):
+            if url.endswith("/media"):
+                calls.append(kw["data"].get("video_url") or "direct")
+                return {"id": "C", "uri": "https://rupload/x"}
+            if "rupload" in url:
+                raise p.ApiError("ProcessingFailedError")
+            return {"status_code": "FINISHED" if link_works else "ERROR"}
+
+        def site(action, method="GET", **kw):
+            calls.append(action)
+            return {"name": "abc"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "v.mp4")
+            with open(path, "wb") as f:
+                f.write(b"x")
+            with mock.patch.multiple(p, http=http, site=site, DRY_RUN=dry), mock.patch.object(p.time, "sleep"):
+                try:
+                    calls.append(p.Instagram("t", "1", "v").upload(path, "cap"))
+                except p.ApiError:
+                    calls.append("failed")
+        return calls
+
+    LINK = ["bot_link", "https://vishalviswan.pro/newton-reels/links/abc.mp4", "bot_unlink"]
+
+    def test_link_takes_over_and_is_deleted(self):
+        self.assertEqual(self.send(), ["direct", *self.LINK, "C"])
+        self.assertEqual(self.send(dry=True), [*self.LINK, "C"])
+
+    def test_link_is_deleted_when_it_fails_too(self):
+        self.assertEqual(self.send(link_works=False), ["direct", *self.LINK, "direct", "failed"])
+
+
 class NewtonReels(unittest.TestCase):
     def entry(self, status, id="e1"):
         return {"id": id, "status": status, "topic": "How a Wire Rope Hoist Works", "updated": "2026-12-17T12:00:00Z",

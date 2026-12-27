@@ -321,16 +321,36 @@ class Instagram:
         d = http("GET", f"{self.g}/{self.ig}/media", params={"fields": "caption", "limit": 50, "access_token": self.tok})
         return [m.get("caption", "") for m in d.get("data", [])]
 
-    def upload(self, path, caption, tries=3):
-        """Upload with fresh containers on failure: Meta's upload host fails intermittently (ProcessingFailedError)."""
-        for i in range(tries):
+    def upload(self, path, caption):
+        """Upload with fresh containers on failure: Meta's upload host fails intermittently (ProcessingFailedError),
+        so the second try lets Instagram download the file from the Newton Reels site instead."""
+        ways = [self._upload_once, self._upload_by_link, self._upload_once]
+        if DRY_RUN:
+            ways = ways[1:]  # a dry run tests the backup way first, as it is rarely needed
+        for i, way in enumerate(ways):
             try:
-                return self._upload_once(path, caption)
+                return way(path, caption)
             except (ApiError, requests.RequestException) as e:
-                if i == tries - 1:
+                if i == len(ways) - 1:
                     raise
-                print(f"Upload attempt {i + 1} failed, retrying in {60 * (i + 1)}s: {str(e)[:200]}")
-                time.sleep(60 * (i + 1))
+                print(f"::warning::Instagram upload try {i + 1} ({way.__name__}) failed: {str(e)[:300]}")
+                time.sleep(60)
+
+    def _upload_by_link(self, path, caption):
+        with open(path, "rb") as f:
+            name = site("bot_link", "POST", data=f.read(), timeout=900)["name"]
+        try:
+            c = http("POST", f"{self.g}/{self.ig}/media", data={
+                "media_type": "REELS", "video_url": f"{SITE.rsplit('/', 1)[0]}/links/{name}.mp4", "caption": caption,
+                "share_to_feed": "true", "access_token": self.tok})
+            cid = self._wait(c["id"])
+        finally:
+            try:
+                site("bot_unlink", "POST", json={"name": name})
+            except (ApiError, requests.RequestException) as e:
+                print("Could not delete the temporary link (the site removes it at the next upload):", e)
+        print("::notice::Instagram took the video by the backup link")
+        return cid
 
     def _upload_once(self, path, caption):
         """Create a Reel container, upload the file, wait until Instagram finished processing. Returns container id."""
@@ -341,11 +361,14 @@ class Instagram:
             data = f.read()
         http("POST", c["uri"], data=data, timeout=900, headers={
             "Authorization": f"OAuth {self.tok}", "offset": "0", "file_size": str(len(data))})
+        return self._wait(c["id"])
+
+    def _wait(self, cid):
         deadline = time.time() + 20 * 60
         while time.time() < deadline:
-            s = http("GET", f"{self.g}/{c['id']}", params={"fields": "status_code,status", "access_token": self.tok})
+            s = http("GET", f"{self.g}/{cid}", params={"fields": "status_code,status", "access_token": self.tok})
             if s.get("status_code") == "FINISHED":
-                return c["id"]
+                return cid
             if s.get("status_code") in ("ERROR", "EXPIRED"):
                 raise ApiError("Instagram could not process the video: " + str(s.get("status")))
             time.sleep(20)
@@ -367,7 +390,7 @@ SITE = "https://vishalviswan.pro/newton-reels/api.php"
 def site(action, method="GET", **kw):
     # extra retries (~3.5 min): some GitHub machines briefly can't reach Hostinger, and a lost status update
     # leaves the entry stuck
-    return http(method, f"{SITE}?a={action}", retries=5, headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()}, **kw)
+    return http(method, f"{SITE}?a={action}", retries=5, headers={"X-Reels-Token": os.environ.get("REELS_TOKEN", "").strip()}, **kw)
 
 
 def site_status(item, status, **extra):

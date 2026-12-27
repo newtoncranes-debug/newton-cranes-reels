@@ -104,7 +104,7 @@ You can also edit the hashtags and the keyword → hashtag list here at any time
    Expected result: a Telegram message "[DRY RUN] Would publish …" showing the full caption. Nothing is posted.
    If it fails, open the run's log. The error message says which value is wrong.
 3. When the dry run looks right: **Run workflow** with **Dry run unticked**. The Reel is published immediately and you get a "✅ Published" message with the link.
-4. That's it. From now on it runs on its own at **05:30 IST** every day, one video a day. If nothing went out in the morning, it tries again at **17:30 IST**.
+4. That's it. From now on it runs on its own at **05:30 IST** every day: the oldest approved reel goes to YouTube and Instagram together. If either failed, it tries that one again at **17:30 IST**. Older reels that are on YouTube but not on Instagram wait until `"post_leftovers"` in `config.json` is `true`; then one goes out each day at 17:30.
 
 ---
 

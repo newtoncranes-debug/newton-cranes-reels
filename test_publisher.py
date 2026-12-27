@@ -185,7 +185,8 @@ if __name__ == "__main__":
 
 
 class RefusedUpload(unittest.TestCase):
-    def slot(self, refuse=(), offline=False, publish_fails=False, posts=(), manual=False, first=(), **b):
+    def slot(self, refuse=(), offline=False, publish_fails=False, posts=(), manual=False, first=(), hour=6,
+             leftovers=None, dry=False, **b):
         """Runs one slot with videos A, B, C queued (b: extra fields of B). Returns (titles tried, state)."""
         from unittest import mock
         tried = []
@@ -214,13 +215,18 @@ class RefusedUpload(unittest.TestCase):
                 if offline:
                     raise p.requests.ConnectionError("Network is unreachable")
 
+        t = p.now().replace(hour=hour)
         state = {"videos": {c: {"name": c + ".mp4", "title": c, "caption": c, "status": "queued", "attempts": 0,
-                                "sort_key": c} for c in "ABC"}}
+                                "sort_key": c, "site_id": c, "youtube_id": c,
+                                "youtube_at": t.isoformat()} for c in "ABC"}}
+        if leftovers is not None:  # C went to YouTube today, A and B long ago
+            state["videos"]["A"].pop("youtube_at"), state["videos"]["B"].pop("youtube_at")
         state["videos"]["B"].update(b)
         state["instagram_first"] = list(first)
-        cfg = dict(CFG, instagram_user_id="1", graph_version="v", youtube_channel_id="c")
+        cfg = dict(CFG, instagram_user_id="1", graph_version="v", youtube_channel_id="c", post_leftovers=leftovers)
         env = {"IG_TOKEN": "t", "GDRIVE_SA_JSON": "{}", "YT_API_KEY": "k", "REELS_TOKEN": ""}
-        with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=False, MANUAL=manual, youtube_uploads=lambda *a: [],
+        with mock.patch.multiple(p, Instagram=IG, Drive=Drive, DRY_RUN=dry, MANUAL=manual, now=lambda: t, site_status=lambda *a, **k: None,
+                                 site_download=lambda *a: Drive().download(*a), youtube_uploads=lambda *a: [],
                                  sync=lambda *a: None, save_state=lambda s: None, youtube_pass=lambda *a: None,
                                  ensure_compatible=lambda path, force=False: path, slot_wait_seconds=lambda t: 0,
                                  notify=lambda *a, **k: None), mock.patch.dict(os.environ, env):
@@ -235,6 +241,17 @@ class RefusedUpload(unittest.TestCase):
     def test_reels_put_first_on_the_page_go_first(self):
         self.assertEqual(self.slot(refuse="ABC", first="CB")[0], ["C", "B"])
         self.assertEqual(self.slot(first=["gone"])[0], ["A"])  # a reel that no longer waits changes nothing
+
+    def test_new_reel_goes_out_with_youtube_and_leftovers_wait_for_the_evening(self):
+        self.assertEqual(self.slot(leftovers=False)[0], ["C"])                    # morning: today's reel, not the older A
+        self.assertEqual(self.slot(leftovers=False, refuse="C")[0], ["C"])        # refused: no leftover instead
+        self.assertEqual(self.slot(leftovers=False, hour=18)[0], ["C"])           # evening: tries today's reel again
+        self.assertEqual(self.slot(leftovers=True)[0], ["C"])
+        up = [self.reel("today's, by hand or by us", p.now())]
+        self.assertEqual(self.slot(leftovers=False, hour=18, posts=up)[0], [])    # paused
+        self.assertEqual(self.slot(leftovers=True, hour=18, posts=up)[0], ["A"])  # switched on
+        self.assertEqual(self.slot(leftovers=True, hour=6, posts=up)[0], [])
+        self.assertEqual(self.slot(leftovers=False, manual=True, posts=up, refuse="C")[0], ["C"])
 
     def test_failed_download_costs_no_try(self):
         tried, v = self.slot(offline=True)
@@ -282,15 +299,23 @@ class YouTubeDaily(unittest.TestCase):
                 uploaded.append(title)
                 return "id" + title, "public"
 
-        state = {"videos": {c: {"title": c, "site_id": c, "status": "queued", "sort_key": c} for c in "AB"}}
+        state = {"videos": {c: {"title": c, "site_id": c, "status": "queued",
+                                "sort_key": f"2026-12-2{n}T10:00:00+00:00"} for n, c in enumerate("AB")}}
+        clock = [p.now().replace(hour=6)]
         with mock.patch.multiple(p, YouTube=YT, DRY_RUN=False, MANUAL=False, site_download=lambda *a: None,
-                                 site_status=lambda *a, **k: None, save_state=lambda s: None, notify=lambda *a, **k: None):
-            p.youtube_pass(state, [])  # morning fails
-            p.youtube_pass(state, [])  # evening retries the same video
-            p.youtube_pass(state, [])  # nothing more today
+                                 site_status=lambda *a, **k: None, save_state=lambda s: None, notify=lambda *a, **k: None,
+                                 now=lambda: clock[0]):
+            p.youtube_pass(state)  # morning fails
+            clock[0] = clock[0].replace(hour=18)
+            p.youtube_pass(state)  # evening retries the same video
+            p.youtube_pass(state)  # nothing more today
             self.assertEqual(uploaded, ["A"])
-            state["videos"]["A"]["youtube_at"] = (p.now() - timedelta(days=1)).isoformat()
-            p.youtube_pass(state, [])  # next day
+            state["videos"]["A"]["youtube_at"] = (clock[0] - timedelta(days=1)).isoformat()
+            state["videos"]["B"]["sort_key"] = clock[0].replace(hour=9).isoformat()
+            p.youtube_pass(state)  # approved during the day: not this evening
+            self.assertEqual(uploaded, ["A"])
+            clock[0] = (clock[0] + timedelta(days=1)).replace(hour=6)
+            p.youtube_pass(state)  # next morning
         self.assertEqual(uploaded, ["A", "B"])
 
 
@@ -345,12 +370,6 @@ class NewtonReels(unittest.TestCase):
         item = state["videos"]["site:e1"]
         self.assertEqual((item["status"], item["site_id"]), ("queued", "e1"))
         self.assertIn("#ElectricHoist", item["caption"])
-
-    def test_instagram_first_skips_the_backlog(self):
-        state = {"videos": {}}
-        vip = dict(self.entry("approved", "vip"), topic="Unload a Train? 🏗️", updated="2026-12-26T00:00:00Z")
-        p.sync_site(state, dict(CFG, instagram_first=["Unload a Train?"]), [self.entry("approved"), vip])
-        self.assertEqual(min(state["videos"].values(), key=lambda i: i["sort_key"])["site_id"], "vip")
 
     def test_queued_item_is_not_reset_but_failed_one_starts_over(self):
         state = {"videos": {"site:e1": {"status": "queued", "youtube_id": "Y"}, "site:e2": {"status": "failed", "youtube_id": "Z"}}}

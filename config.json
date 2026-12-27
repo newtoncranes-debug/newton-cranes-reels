@@ -19,5 +19,5 @@
     "safety": "#CraneSafety"
   },
   "max_hashtags": 8,
-  "instagram_first": ["How Do You Unload 10 Tonnes From a Train?"]
+  "post_leftovers": false
 }

@@ -1,7 +1,8 @@
 """Newton Cranes: publish videos from a Google Drive folder as Instagram Reels, one a day at 05:30 IST.
 
-Runs on GitHub Actions twice a day (see .github/workflows/publish.yml): the 17:30 IST run only posts where
-nothing went out that day, so at most one video a day goes to Instagram and one to YouTube.
+Runs on GitHub Actions twice a day (see .github/workflows/publish.yml): at 05:30 IST one new reel goes to
+YouTube and Instagram together. The 17:30 IST run retries what failed; with "post_leftovers" on in config.json it also
+posts one older reel, already on YouTube, to Instagram.
 The queue and history live in state.json, which the workflow commits back after each run.
 """
 import json
@@ -165,6 +166,12 @@ def posted_today(state, field):
     """True when a scheduled run has nothing left to do today for that platform (field: published_at or youtube_at)."""
     today = now().date().isoformat()
     return not MANUAL and any(i.get(field, "").startswith(today) for i in state["videos"].values())
+
+
+def is_new(item):
+    """On YouTube since today (or not yet), so its Instagram copy goes out now. Older ones are leftovers."""
+    return bool(item.get("site_id")) and (not item.get("youtube_id")
+                                          or item.get("youtube_at", "").startswith(now().date().isoformat()))
 
 
 def slot_wait_seconds(t):
@@ -411,14 +418,12 @@ def site_download(entry_id, path):
 def sync_site(state, cfg, entries):
     """Approved Newton Reels join the queue as 'site:<id>' items and go out at the next slot, like Drive videos."""
     items = state["videos"]
-    first = {norm(t) for t in cfg.get("instagram_first", [])}  # these titles skip the backlog
     for e in entries:
         key, old = "site:" + e["id"], items.get("site:" + e["id"])
         if e["status"] != "approved" or (old and old["status"] != "failed"):
             continue  # a failed one that was rebuilt and approved again starts over
         items[key] = {"name": e["topic"], "created": e["updated"], "status": "queued", "attempts": 0,
-                      "site_id": e["id"], "title": e["topic"], "description": e["description"],
-                      "sort_key": "" if norm(e["topic"]) in first else e["updated"],
+                      "site_id": e["id"], "title": e["topic"], "description": e["description"], "sort_key": e["updated"],
                       "caption": build_caption(e["topic"], e["description"], cfg)}
 
 
@@ -539,27 +544,30 @@ def ig_order(state):
     return lambda x: (first.index(x[0]) if x[0] in first else len(first), x[1]["sort_key"])
 
 
-def push_instagram(state):
+def push_instagram(state, paused):
     """Shows the Instagram queue and the posted reels on the Newton Reels page."""
     if DRY_RUN or not os.environ.get("REELS_TOKEN"):
         return
     videos = state["videos"].items()
-    queue = sorted((x for x in videos if x[1]["status"] == "queued"), key=ig_order(state))
+    queue = sorted((x for x in videos if x[1]["status"] == "queued"),
+                   key=lambda x: (not is_new(x[1]), ig_order(state)(x)))
     ended = sorted((x for x in videos if x[1]["status"] in ("published", "published_manually", "failed")),
                    key=lambda x: x[1].get("published_at", ""), reverse=True)
     try:
-        site("bot_instagram", "POST", json={"items": [
+        site("bot_instagram", "POST", json={"paused": paused, "items": [
             {"key": k, "title": i.get("title") or i["name"], "status": i["status"], "attempts": i["attempts"],
-             "link": i.get("permalink", "")} for k, i in queue + ended]})
+             "new": i["status"] == "queued" and is_new(i), "link": i.get("permalink", "")} for k, i in queue + ended]})
     except (ApiError, requests.RequestException) as e:
         print("Could not update the Instagram queue on the Newton Reels page:", e)
 
 
-def youtube_pass(state, ig_ready):
-    """Uploads the oldest approved Newton Reel to YouTube (one per run). Its Instagram copy waits its turn in the
-    oldest-first Instagram queue, so Instagram catches up on the Drive backlog without holding YouTube back."""
+def youtube_pass(state):
+    """Uploads the oldest approved Newton Reel to YouTube (one a day); its Instagram copy follows in the same run."""
+    t = now()
+    # the evening run only retries: a reel approved during the day waits for the next morning
+    until = t if MANUAL or t.hour < 12 else t.replace(hour=SLOTS[0][0], minute=SLOTS[0][1], second=0, microsecond=0)
     todo = sorted((i for i in state["videos"].values() if i.get("site_id") and i["status"] == "queued"
-                   and not i.get("youtube_id")), key=lambda i: i["sort_key"])
+                   and not i.get("youtube_id") and parse_time(i["sort_key"]) <= until), key=lambda i: i["sort_key"])
     if not todo or DRY_RUN or posted_today(state, "youtube_at"):
         return
     item = todo[0]
@@ -583,13 +591,10 @@ def youtube_pass(state, ig_ready):
         return
     item.update(youtube_id=vid, youtube_at=now().isoformat())
     save_state(state)  # at once, so a retry never uploads twice
-    order = ig_order(state)
-    ahead = sum(1 for x in ig_ready if order(x) < order(("site:" + item["site_id"], item)))
-    wait = f"Instagram: {ahead} other video(s) go first." if ahead else "Instagram: next in line."
-    site_status(item, "published", note=f"On YouTube. {wait}", youtube_url=f"https://youtube.com/shorts/{vid}")
+    site_status(item, "published", note="On YouTube. Instagram is next.", youtube_url=f"https://youtube.com/shorts/{vid}")
     private = (f"\nYouTube kept it {privacy} (normal until the API audit is approved). Make it public: "
                f"https://studio.youtube.com/video/{vid}/edit") if privacy != "public" else ""
-    notify(f"▶️ On YouTube: {item['title']}\nhttps://youtube.com/shorts/{vid}\n{wait}{private}")
+    notify(f"▶️ On YouTube: {item['title']}\nhttps://youtube.com/shorts/{vid}{private}")
 
 
 def run(state, cfg):
@@ -621,7 +626,7 @@ def run(state, cfg):
     ready = lambda: sorted(((fid, i) for fid, i in state["videos"].items() if i["status"] == "queued"
                             and (fid in inbox_ids or (i.get("site_id") and i.get("youtube_id")))),
                            key=ig_order(state))
-    youtube_pass(state, ready())
+    youtube_pass(state)
     ready = ready()  # a Newton Reel joins the Instagram queue once it is on YouTube
     print(f"{len(ready)} video(s) ready in queue")
     if not ready or not ig:
@@ -639,8 +644,16 @@ def run(state, cfg):
     # Asking Instagram also counts a reel the owner posted by hand, or one that went live despite an error.
     reel_today = any(m.get("media_product_type") == "REELS"
                      and parse_time(m["timestamp"]).astimezone(IST).date() == now().date() for m in posts)
-    if posted_today(state, "published_at") or (reel_today and not MANUAL):
-        print("Instagram already has today's video")
+    new = [x for x in ready if is_new(x[1])]
+    leftovers = [x for x in ready if not is_new(x[1])]
+    if DRY_RUN:
+        ready = new + leftovers  # any video will do for the upload test
+    elif new and not (posted_today(state, "published_at") or (reel_today and not MANUAL)):
+        ready = new
+    elif cfg.get("post_leftovers") and (MANUAL or now().hour >= 12):
+        ready = leftovers
+    else:
+        print("Nothing more for Instagram in this run")
         return
     refused = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -711,7 +724,7 @@ def main():
         raise
     finally:
         save_state(state)
-        push_instagram(state)
+        push_instagram(state, paused=not cfg.get("post_leftovers"))
     sys.exit(1 if _notified_error else 0)  # non-zero makes GitHub email you too
 
 

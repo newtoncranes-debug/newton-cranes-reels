@@ -49,7 +49,7 @@ if (mode === 'stills') {
     const { browser, page } = await open();
     for (let f = a; f < b; f++) {
       await page.evaluate(t => window.render(t), f / FPS);
-      const buf = await page.screenshot({ type: 'jpeg', quality: 95 });
+      const buf = await page.screenshot({ type: 'jpeg', quality: 95, timeout: 120000 });
       if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
       if ((f - a) % 60 === 0) console.log(`w${w} ${f - a}/${b - a} ${Math.round((Date.now() - T0) / 1000)}s`);
     }

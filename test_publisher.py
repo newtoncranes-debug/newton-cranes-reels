@@ -185,7 +185,7 @@ if __name__ == "__main__":
 
 
 class RefusedUpload(unittest.TestCase):
-    def slot(self, refuse=(), offline=False, publish_fails=False, captions=(), manual=False, first=(), **b):
+    def slot(self, refuse=(), offline=False, publish_fails=False, posts=(), manual=False, first=(), **b):
         """Runs one slot with videos A, B, C queued (b: extra fields of B). Returns (titles tried, state)."""
         from unittest import mock
         tried = []
@@ -193,7 +193,7 @@ class RefusedUpload(unittest.TestCase):
         class IG:
             def __init__(self, *a): pass
             def username(self): return "x"
-            def recent_captions(self): return captions
+            def recent_posts(self): return posts
 
             def upload(self, path, caption):
                 tried.append(caption)
@@ -254,10 +254,20 @@ class RefusedUpload(unittest.TestCase):
         self.assertEqual(self.slot(manual=True, **posted)[0], ["A"])  # the "Run workflow" button still posts
         self.assertEqual(self.slot(status="published", published_at=yesterday)[0], ["A"])
 
-    def test_morning_error_that_went_live_counts_as_todays_video(self):
-        b = {"title": "Crane wheels", "unsure_on": p.now().date().isoformat()}
-        self.assertEqual(self.slot(captions=["crane wheels tags"], **b)[0], [])
-        self.assertEqual(self.slot(**b)[0], ["A"])  # not live: the evening slot posts
+    def reel(self, caption, when, kind="REELS"):
+        return {"caption": caption, "media_product_type": kind, "permalink": "L",
+                "timestamp": when.astimezone(p.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")}  # Instagram's format
+
+    def test_reel_posted_by_hand_is_todays_video(self):
+        posts = [self.reel("Crane wheels! #tags", p.now())]
+        tried, v = self.slot(posts=posts, title="Crane wheels")
+        self.assertEqual((tried, v["B"]["status"], v["B"]["permalink"]), ([], "published_manually", "L"))
+        self.assertEqual(self.slot(posts=[self.reel("not from the queue", p.now())])[0], [])
+        self.assertEqual(self.slot(posts=posts, manual=True, title="Crane wheels")[0], ["A"])
+
+    def test_older_reels_and_todays_photos_leave_the_slot_open(self):
+        day_before = p.now().replace(hour=0, minute=0, second=0) - timedelta(minutes=5)  # 23:55 IST yesterday
+        self.assertEqual(self.slot(posts=[self.reel("x", day_before), self.reel("y", p.now(), "FEED")])[0], ["A"])
 
 
 class YouTubeDaily(unittest.TestCase):

@@ -317,9 +317,9 @@ class Instagram:
     def username(self):
         return http("GET", f"{self.g}/{self.ig}", params={"fields": "username", "access_token": self.tok})["username"]
 
-    def recent_captions(self):
-        d = http("GET", f"{self.g}/{self.ig}/media", params={"fields": "caption", "limit": 50, "access_token": self.tok})
-        return [m.get("caption", "") for m in d.get("data", [])]
+    def recent_posts(self):
+        return http("GET", f"{self.g}/{self.ig}/media", params={
+            "fields": "caption,timestamp,permalink,media_product_type", "limit": 50, "access_token": self.tok}).get("data", [])
 
     def upload(self, path, caption):
         """Upload with fresh containers on failure: Meta's upload host fails intermittently (ProcessingFailedError),
@@ -626,25 +626,25 @@ def run(state, cfg):
     print(f"{len(ready)} video(s) ready in queue")
     if not ready or not ig:
         return
-    if posted_today(state, "published_at"):
-        print("Instagram already has today's video")
-        return
 
-    captions = [norm(c) for c in ig.recent_captions()]
-    on_instagram = lambda i: len(norm(i["title"])) >= 8 and any(norm(i["title"]) in c for c in captions)
-    today = now().date().isoformat()
-    if not MANUAL and any(i.get("unsure_on") == today and on_instagram(i) for _, i in ready):
-        print("This morning's video went live despite the error")
+    posts = ig.recent_posts()
+    for fid, item in ready:
+        key = norm(item["title"])
+        post = next((m for m in posts if len(key) >= 8 and key in norm(m.get("caption"))), None)
+        if post:
+            item.update(status="published_manually", permalink=post.get("permalink", ""))
+            done(drive, fid, item, folders, "published")
+            print(f"Already on Instagram, skipping: {item['title']}")
+    ready = [x for x in ready if x[1]["status"] == "queued"]
+    # Asking Instagram also counts a reel the owner posted by hand, or one that went live despite an error.
+    reel_today = any(m.get("media_product_type") == "REELS"
+                     and parse_time(m["timestamp"]).astimezone(IST).date() == now().date() for m in posts)
+    if posted_today(state, "published_at") or (reel_today and not MANUAL):
+        print("Instagram already has today's video")
         return
     refused = 0
     with tempfile.TemporaryDirectory() as tmp:
         for fid, item in ready:
-            if on_instagram(item):
-                item["status"] = "published_manually"
-                done(drive, fid, item, folders, "published")
-                print(f"Already on Instagram, skipping: {item['title']}")
-                continue
-
             try:
                 if item.get("site_id"):
                     path = os.path.join(tmp, item["site_id"] + ".mp4")
@@ -677,8 +677,6 @@ def run(state, cfg):
             except (ApiError, requests.RequestException) as e:
                 item["attempts"] += 1
                 item["last_error"] = str(e)[:500]
-                if container:
-                    item["unsure_on"] = now().date().isoformat()  # may be live anyway; the next slot checks
                 if item["attempts"] >= MAX_ATTEMPTS:
                     item["status"] = "failed"
                     done(drive, fid, item, folders, "failed", note=f"Publishing failed {MAX_ATTEMPTS} times: {str(e)[:300]}")

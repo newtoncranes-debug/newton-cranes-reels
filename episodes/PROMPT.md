@@ -16,6 +16,15 @@ Animation steps from the client (they override your own design; empty means desi
 Feedback on the last version of this Short, which was rejected (fix this first; empty means none):
 {note}
 
+## Build-it-up Shorts (any crane: EOT, jib, gantry or other)
+Use this format when the script goes problem, then solution, repeatedly ("But ... So you add ..."). Reference: ../ep27-how-do-you-build-a-crane-that-lifts-5-tonnes/src/main.js (its last live block). It overrides the hook / title card skeleton below.
+- The 3D crane of the type in the script, never a flat 2D diagram. Each part appears only when its problem has been shown, and stays; the crane grows.
+- The question stays as a headline at the top. One card per phrase under it: red with a cross for a problem, green with a tick for the solution. No separate title card, no episode card.
+- A checklist of the parts added so far sits low in the frame, with the subtitles just above it, so neither covers the crane. Take the parts from THIS script.
+- A person, if shown, is the rounded worker() from the reference, never boxes.
+- End on the finished crane at work, with the brand line.
+- Logo: top left as in earlier films, brand/company-logo-transparent.png. The reference's brand/newton-logo.png was for that one film only.
+
 ## What to change
 1. src/timeline.js: scene times S{{}} from words of THIS script (T(phrase, word) / Tw(phrase, 'word')), the title card: {card}, NOBURN = the indices of the brand phrases (Newton Crane Industries / Engineering the Movement), and any PARTS/LISTS/CARDS.
 2. src/main.js: the topic-specific scene, motion, camera keys, highlights, tags and the window.EV sound events, following the skeleton: hook, title card, one visual idea per phrase, payoff, brand end card. Reuse the crane and helpers already in the file; add new parts only where the topic needs them.

@@ -176,13 +176,14 @@
       "name": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained",
       "created": "2026-12-17T19:38:27+00:00",
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "site_id": "1895ff1ed38d",
       "title": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained",
       "description": "How does a wire rope hoist lift heavy loads? Discover how the motor, gearbox, rope drum, wire rope and pulley system work together to power an EOT crane.\n\nNewton Crane Industries – Engineering the Movement.\n\n#WireRopeHoist #EOTCrane #CraneEngineering #HoistMechanism #MechanicalEngineering #IndustrialEngineering #EngineeringExplained #NewtonCraneIndustries #Shorts",
       "sort_key": "2026-12-17T19:38:27+00:00",
       "caption": "How Does a Wire Rope Hoist Work? 🏗️ | Crane Engineering Explained\n\nHow does a wire rope hoist lift heavy loads? Discover how the motor, gearbox, rope drum, wire rope and pulley system work together to power an EOT crane.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #ElectricHoist #WireRopeHoist",
-      "youtube_id": "lRqPes71TgQ"
+      "youtube_id": "lRqPes71TgQ",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100837163179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     },
     "site:f0eb33fcf273": {
       "name": "Wire Rope Hoist vs Chain Hoist 🏗️ | What's the Difference?",
@@ -310,12 +311,15 @@
       "name": "How Do You Unload 10 Tonnes From a Train? 🏗️",
       "created": "2026-12-26T02:42:13+00:00",
       "status": "queued",
-      "attempts": 0,
+      "attempts": 1,
       "site_id": "10cfd733f6ef",
       "title": "How Do You Unload 10 Tonnes From a Train? 🏗️",
       "description": "A 10 tonne cargo is sitting on a train wagon, so how do we get it off safely? Discover how an EOT overhead crane is planned, set up and used to lift it into place.\nNewton Crane Industries – Engineering the Movement.\n#EOTCrane #OverheadCrane #MaterialHandling #Engineering #HowItWorks #Lifting #Cranes #NewtonCraneIndustries #Shorts",
       "sort_key": "",
-      "caption": "How Do You Unload 10 Tonnes From a Train? 🏗️\n\nA 10 tonne cargo is sitting on a train wagon, so how do we get it off safely? Discover how an EOT overhead crane is planned, set up and used to lift it into place. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #OverheadCrane"
+      "caption": "How Do You Unload 10 Tonnes From a Train? 🏗️\n\nA 10 tonne cargo is sitting on a train wagon, so how do we get it off safely? Discover how an EOT overhead crane is planned, set up and used to lift it into place. Newton Crane Industries – Engineering the Movement.\n\n#NewtonCranes #EOTCrane #CraneManufacturing #IndustrialEngineering #MaterialHandling #OverheadCrane",
+      "youtube_id": "pDGAZs87eG0",
+      "youtube_at": "2026-12-27T05:46:21.984318+05:30",
+      "last_error": "POST https://rupload.facebook.com/ig-api-upload/v27.0/18100836683179047 -> 400: {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
     }
   },
   "reminded": [],

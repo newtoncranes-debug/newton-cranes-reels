@@ -38,7 +38,7 @@ jobs:
           npm install -g @anthropic-ai/claude-code
 
       - name: Self-test
-        run: python -m unittest -q
+        run: python -m unittest -q -b
 
       - name: Voiceover and scene
         id: prepare

@@ -185,7 +185,7 @@ if __name__ == "__main__":
 
 
 class RefusedUpload(unittest.TestCase):
-    def slot(self, refuse=(), publish_fails=False, captions=(), manual=False, first=(), **b):
+    def slot(self, refuse=(), offline=False, publish_fails=False, captions=(), manual=False, first=(), **b):
         """Runs one slot with videos A, B, C queued (b: extra fields of B). Returns (titles tried, state)."""
         from unittest import mock
         tried = []
@@ -209,7 +209,10 @@ class RefusedUpload(unittest.TestCase):
         class Drive(FakeDrive):
             def __init__(self, *a): super().__init__()
             def list(self, folder): return [{"id": c, "name": c + ".mp4"} for c in "ABC"]
-            def download(self, fid, path): pass
+
+            def download(self, fid, path):
+                if offline:
+                    raise p.requests.ConnectionError("Network is unreachable")
 
         state = {"videos": {c: {"name": c + ".mp4", "title": c, "caption": c, "status": "queued", "attempts": 0,
                                 "sort_key": c} for c in "ABC"}}
@@ -232,6 +235,10 @@ class RefusedUpload(unittest.TestCase):
     def test_reels_put_first_on_the_page_go_first(self):
         self.assertEqual(self.slot(refuse="ABC", first="CB")[0], ["C", "B"])
         self.assertEqual(self.slot(first=["gone"])[0], ["A"])  # a reel that no longer waits changes nothing
+
+    def test_failed_download_costs_no_try(self):
+        tried, v = self.slot(offline=True)
+        self.assertEqual((tried, v["A"]["attempts"], v["A"]["status"]), ([], 0, "queued"))
 
     def test_outage_stops_after_two(self):
         tried, v = self.slot(refuse="ABC")

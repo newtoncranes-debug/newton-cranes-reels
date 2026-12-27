@@ -400,7 +400,7 @@ def site_status(item, status, **extra):
 
 def site_download(entry_id, path):
     with requests.get(f"{SITE}?a=bot_video&id={entry_id}", headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip()},
-                      stream=True, timeout=600) as r:
+                      stream=True, timeout=(15, 600)) as r:
         if not r.ok:
             raise BadVideo(f"download from the Newton Reels page failed ({r.status_code})")
         with open(path, "wb") as f:
@@ -659,6 +659,9 @@ def run(state, cfg):
                 notify(f"'{item['name']}' cannot be published: {e}. "
                        f"{'' if DRY_RUN else 'Moved to Failed; '}the next video will be used.", error=True)
                 continue
+            except (ApiError, requests.RequestException) as e:  # not the video's fault, so it costs no try
+                notify(f"Could not download '{item['title']}' to post it on Instagram; will retry next slot.\n{e}", error=True)
+                return
 
             container = None
             try:

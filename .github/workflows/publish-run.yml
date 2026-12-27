@@ -1,0 +1,82 @@
+name: Publish on one machine
+
+# Called by "Publish Reel". Stops before doing anything (reached: false) if this machine can't reach the site.
+on:
+  workflow_call:
+    inputs:
+      dry_run: { type: boolean, required: true }
+      last: { type: boolean, default: false }  # carry on even without the site
+    outputs:
+      reached:
+        value: ${{ jobs.publish.outputs.reached }}
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      reached: ${{ steps.reach.outputs.reached }}
+    steps:
+      - name: Can this machine reach the Newton Reels site?
+        id: reach
+        run: |
+          ok=false
+          for t in 1 2 3; do curl -sS -m 20 -o /dev/null https://vishalviswan.pro/newton-reels/ && ok=true && break || sleep 5; done
+          echo "reached=$ok" >> "$GITHUB_OUTPUT"
+          [ $ok = true ] || echo "::notice::This machine can't reach vishalviswan.pro"
+          if [ $ok = true ] || [ "${{ inputs.last }}" = true ]; then echo "GO=true" >> "$GITHUB_ENV"; fi
+
+      - uses: actions/checkout@v5
+        if: env.GO == 'true'
+
+      - uses: actions/setup-python@v6
+        if: env.GO == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg and Python packages
+        if: env.GO == 'true'
+        run: |
+          for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
+          ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
+          pip install -q -r requirements.txt
+
+      - name: Self-test
+        if: env.GO == 'true'
+        run: python -m unittest -q -b  # -b: messages from tests must not show up as real ones
+
+      - name: Publish
+        if: env.GO == 'true'
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          GDRIVE_SA_JSON: ${{ secrets.GDRIVE_SA_JSON }}
+          REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python publisher.py
+
+      - name: Save queue state
+        if: always() && env.GO == 'true'
+        run: |
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git diff --cached --quiet || (git commit -q -m "state: $(date -u +%F' '%H:%M) UTC" && git push -q)
+
+      - name: Send Telegram alert if the run crashed
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] && curl -s -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=⚠️ Reels publisher run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || true

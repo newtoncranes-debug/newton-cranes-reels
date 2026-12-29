@@ -60,6 +60,44 @@ class Style(unittest.TestCase):
         self.assertEqual((label, os.path.basename(folder)), (30, "ep100-jib-crane-episode-30"))
         self.assertIn("Episode 30: <topic", seen["prompt"])
 
+    def test_a_rejected_short_keeps_its_scene_unless_the_script_changed(self):
+        import json, os, tempfile
+        from unittest import mock
+        root, style = tempfile.mkdtemp(), os.path.join(b.EPS, b.STYLE)
+        skip = b.shutil.ignore_patterns("node_modules", "out", "stills", "audio")
+        b.shutil.copytree(style, os.path.join(root, b.STYLE), ignore=skip)
+        b.shutil.copy(os.path.join(b.EPS, "PROMPT.md"), root)
+        item = {"id": "e1", "topic": "Jib Crane", "script": "Hi there.\nBye.", "description": "d", "note": "logo left"}
+
+        def build(script, old_look=False):
+            mine = os.path.join(root, "ep99-jib-crane")
+            b.shutil.rmtree(mine, ignore_errors=True)
+            b.shutil.copytree(style, mine, ignore=skip)
+            with open(os.path.join(mine, ".entry"), "w") as f:
+                f.write("e1")
+            with open(os.path.join(mine, "tools", "words.json"), "w") as f:
+                json.dump([[["Hi", 0, 1], ["there.", 1, 2]], [["Bye.", 2, 3]]], f)
+            with open(os.path.join(mine, "src", "main.js"), "w") as f:
+                f.write("// mine" + ("" if old_look else "\nconst CAP = 1;"))
+            seen = {}
+
+            def claude(cmd, cwd, **kw):  # changes only the README, as when the fix is already in the scene
+                with open(os.path.join(cwd, "src", "main.js"), encoding="utf-8") as f:
+                    seen["kept"] = f.read().startswith("// mine")
+                seen["fix"] = "wants corrections, not a new film" in cmd[2]
+                with open(os.path.join(cwd, "README.md"), "a") as f:
+                    f.write("checked")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+            with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b.subprocess, "run", claude):
+                try:
+                    b.build(dict(item, script=script))
+                except RuntimeError:
+                    seen["failed"] = True  # a new film with an unchanged scene still counts as "Claude did not write"
+            return seen
+        self.assertEqual(build("Hi there.\nBye."), {"kept": True, "fix": True})
+        self.assertEqual(build("Hello.\nBye."), {"kept": False, "fix": False, "failed": True})
+        self.assertEqual(build("Hi there.\nBye.", old_look=True), {"kept": False, "fix": False, "failed": True})
+
 
 class Piece(unittest.TestCase):
     def test_pieces_join_on_whole_frames(self):

@@ -12,6 +12,7 @@ import { clamp, lerp, seg, ss, eo, back, env, track, TAU, hash, mulberry } from 
 import { DUR, T, E, Tw, BRAND, GROUPS } from './timeline.js';
 
 const W = 1080, H = 1920, FH = 1010, CY = 905;                    // shots are framed for a 1010 px high band centred at y 905; the scene fills the whole frame
+const CAP = '#f80100';   // the red of the logo: box behind the spoken word
 const HEAD = '#f2b21b', RED = '#ff4148', ACC = '#ff6b3d', BAD = '#ff5a4e', GOOD = '#42d683', INK = '#f1efe9', BOX = 'rgba(12,13,15,.78)';
 Math.random = mulberry(26);                                       // same shading noise in every render worker
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -304,7 +305,7 @@ function spinArc(v, r, a, col = ACC) {                            // clockwise a
 }
 const note = (txt, a = 1, y = 1400) => alpha(a, () => { font(500, 27); const w = g.measureText(txt).width + 36; g.fillStyle = 'rgba(12,13,15,.55)'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 22, w, 44, 22); g.fill(); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y + 1); });
 
-// word-by-word subtitles of the earlier episodes: words pop in as spoken, the spoken word sits on an orange box
+// word-by-word subtitles of the earlier episodes: words pop in as spoken, the spoken word sits on a box in the logo red
 function subs(t) {
   const G = GROUPS.find(c => t >= c.t0 && t < c.t1); if (!G) return;
   font(700, 56); g.textBaseline = 'alphabetic'; const sp = g.measureText(' ').width + 4, lines = [[]]; let lw = 0;
@@ -318,7 +319,7 @@ function subs(t) {
       const nx = G.words[G.words.findIndex(o => o.s === w.s) + 1], act = t < (nx ? nx.s : w.e + .35);
       alpha(fade * seg(t, w.s - .03, w.s + .07), () => {
         const pop = 1 + .12 * (1 - eo(seg(t, w.s - .03, w.s + .15))); g.translate(x + w.ww / 2, base + li * 76 - 18); g.scale(pop, pop);
-        if (act) { g.fillStyle = ACC; g.beginPath(); g.roundRect(-w.ww / 2 - 12, -40, w.ww + 24, 64, 12); g.fill(); g.fillStyle = '#121316'; } else { g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 14; g.shadowOffsetY = 2; g.fillStyle = INK; }
+        if (act) { g.fillStyle = CAP; g.beginPath(); g.roundRect(-w.ww / 2 - 12, -40, w.ww + 24, 64, 12); g.fill(); g.fillStyle = '#fff'; } else { g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 14; g.shadowOffsetY = 2; g.fillStyle = INK; }
         g.textAlign = 'center'; g.fillText(w.w, 0, 18);
       });
       x += w.ww + sp;
@@ -364,10 +365,7 @@ const CARD = { 7: ['Sudden start or stop', 0], 8: ['Change speed gently', 1], 9:
 const TITLE = T(1) - .15;                                         // the question leaves here, for good
 function frame(t) {
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  font(800, 38); g.fillStyle = RED; g.fillText('Newton Crane Industries', 64, 122);
-  font(700, 23); g.fillStyle = INK; g.letterSpacing = '3px'; g.fillText('HOW MACHINES WORK', 64, 164); g.letterSpacing = '0px';
-  g.fillStyle = RED; g.fillRect(64, 186, 90, 6);
-  const lw = 176; alpha(.5, () => g.drawImage(logo, W - 64 - lw, 84, lw, lw * logo.height / logo.width));   // client: transparent PNG at 50% opacity
+  const lw = 141; alpha(.7, () => g.drawImage(logo, 64, 84, lw, lw * logo.height / logo.width));   // client: transparent PNG, top left, 70% opacity
   alpha(1 - seg(t, TITLE - .35, TITLE), () => { rich([['Why don’t steel crane wheels']], 330, 800, 64, 1000); rich([['just slip?', 1]], 422, 800, 88, 1000); });
   alpha(env(t, T(1) - .1, E(1) + .25, .25, .25), () => { rich([['Episode 26:']], 330, 800, 70, 1000); rich([['Wheel grip', 1]], 422, 800, 88, 1000); });
   for (const [i, [txt, ok]] of Object.entries(CARD)) alpha(env(t, T(+i) - .05, Math.min(T(+i) + 2.3, T(+i + 1) - .3), .18, .25), () => {

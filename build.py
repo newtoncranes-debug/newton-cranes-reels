@@ -24,6 +24,12 @@ STYLE = "ep27-build-a-5-tonne-crane-rebuild"  # the look the client approved (29
 CARD_EP = ("a second two-colour headline 'Episode {}: <topic in 2-4 words>' while the 'Welcome to Episode …' line is spoken, "
            "then it leaves too (as in ../ep26-why-dont-steel-wheels-slip-on-steel-rails)")
 CARD_PLAIN = "none: this Short has no episode number, so nothing about episodes appears anywhere"
+START_NEW = "Working folder: this folder ({folder}), a copy of {base}, the film whose look the client approved."
+START_FIX = ("Working folder: this folder ({folder}). It already holds the finished scene of THIS Short: the client rejected the last video and wants "
+             "corrections, not a new film. Keep the animation, cameras, texts and layout exactly as they are; change only what the feedback below asks for, "
+             "and whatever the freshly recorded voiceover's new word times break. If the feedback is empty, the corrections are already in the files. "
+             "\"What to change\" below is already done. Always add one line to README.md saying what you changed (or that nothing needed changing). "
+             "The film whose look the client approved is ../{base}.")
 CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:*)"
 
 
@@ -75,13 +81,28 @@ def run(cmd, cwd, **kw):
         raise RuntimeError(f"{os.path.basename(cmd[0])} failed ({r.returncode}): {r.stderr.strip()[-400:]}")
 
 
-def scene(folder):
+def scene(folder, extra=()):
     """The files Claude writes, to tell whether it changed anything."""
     out = []
-    for name in ("src/main.js", "src/timeline.js"):
+    for name in ("src/main.js", "src/timeline.js", *extra):
         with open(os.path.join(folder, name), encoding="utf-8") as f:
             out.append(f.read())
     return out
+
+
+def last_version(folder, script):
+    """{file: text} of this Short's previous scene when a rebuild should keep it: same script, approved look. Else None."""
+    from voice import script_lines
+    try:
+        with open(os.path.join(folder, "tools", "words.json"), encoding="utf-8") as f:
+            said = [[w[0] for w in ln] for ln in json.load(f)]
+        files = {}
+        for name in ("src/main.js", "src/timeline.js", "FACTS.md", "README.md"):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                files[name] = f.read()
+    except FileNotFoundError:
+        return None
+    return files if said == script_lines(script) and "const CAP = " in files["src/main.js"] else None  # CAP (logo-red subtitles) marks the approved look
 
 
 def build(e):
@@ -93,10 +114,14 @@ def build(e):
         mine = [n for n, f in eps.items() if not entry_id(f) and f.endswith("-" + slug(e["topic"]))]
     num = min(mine) if mine else max(eps) + 1
     base = os.path.join(EPS, STYLE)
+    last = last_version(eps[max(mine)], e["script"]) if mine else None
     for n in mine:
         shutil.rmtree(eps[n], ignore_errors=True)  # a rebuild starts clean
     folder = os.path.join(EPS, f"ep{num}-{slug(e['topic'])}")
     shutil.copytree(base, folder, ignore=shutil.ignore_patterns("out", "stills", "node_modules", "audio", "events.json", ".entry", "script.txt"))
+    for name, text in (last or {}).items():  # rejected but same script: fix that scene, don't draw a new one
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+            f.write(text)
     with open(os.path.join(folder, ".entry"), "w") as f:
         f.write(e["id"])
 
@@ -110,13 +135,14 @@ def build(e):
     prompt = open(os.path.join(EPS, "PROMPT.md"), encoding="utf-8").read().format(
         which=f"Episode {label}" if label else "no episode number", card=CARD_EP.format(label) if label else CARD_PLAIN,
         folder=os.path.basename(folder), base=os.path.basename(base), topic=e["topic"],
-        description=e["description"], lines=lines, steps=e.get("steps") or "", note=e.get("note") or "")
-    before = scene(folder)
+        description=e["description"], lines=lines, start=(START_FIX if last else START_NEW).format(folder=os.path.basename(folder), base=STYLE), steps=e.get("steps") or "", note=e.get("note") or "")
+    extra = ("README.md",) if last else ()  # a fix may need no scene change, but it always gets a README line
+    before = scene(folder, extra)
     r = subprocess.run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
                         "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60,
                        capture_output=True, text=True, errors="replace")
     print(r.stdout, r.stderr, sep="\n", flush=True)
-    if r.returncode or scene(folder) == before:  # e.g. the Pro plan's usage limit: Claude answers but writes nothing
+    if r.returncode or scene(folder, extra) == before:  # e.g. the Pro plan's usage limit: Claude answers but writes nothing
         said = (r.stdout.strip() or r.stderr.strip())[-400:]
         raise RuntimeError(f"Claude did not write the scene (exit {r.returncode}): {said or 'no output'}")
 

@@ -63,3 +63,18 @@ class CutToScript(unittest.TestCase):
             w.writeframes(loud * 2000 + quiet * 60 + loud * 200 + quiet * 740)
         _, secs = v.cut_to_script(path, [[["Movement.", 1.5, 1.98]]], [("Movement.", 1.5, 1.98)])
         self.assertLess(secs, 2.1)  # ends in the gap, before the burst at 2.06 s
+
+    def test_drops_noise_burst_right_after_last_word(self):
+        import array, math, random, tempfile, wave as wv
+        path, rate, rnd = os.path.join(tempfile.mkdtemp(), "v.wav"), 24000, random.Random(1)
+        voice = [int(20000 * math.sin(k * 0.05)) for k in range(rate)]        # 0.0-1.0 s
+        murmur = [int(1500 * math.sin(k * 0.05)) for k in range(rate // 50)]  # 20 ms gap that never gets silent
+        noise = [rnd.randint(-24000, 24000) for _ in range(rate // 20)]       # 50 ms, as in the wheel grip Short
+        with wv.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes(array.array("h", voice + murmur + noise + [0] * 9600).tobytes())
+        _, secs = v.cut_to_script(path, [[["Movement.", 0.6, 0.9]]], [("Movement.", 0.6, 0.9)])
+        self.assertAlmostEqual(secs, 1.02, delta=0.006)
+        with wv.open(path) as w:
+            out = array.array("h", w.readframes(w.getnframes()))
+        self.assertLess(max(map(abs, out[-20:])), 200)  # faded out, no click

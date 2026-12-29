@@ -117,6 +117,20 @@ def shift(words, t0):
     return [[[w, round(a - t0, 2), round(b - t0, 2)] for w, a, b in ln] for ln in words]
 
 
+def noise_burst(a, rate, start):
+    """Sample where a burst of noise begins at or after `start`, else None. Gemini sometimes puts one right after the
+    last word: it jumps from near silence to about full volume within 10 ms, which the end of a spoken word never does."""
+    f, top = rate // 100, 0.4 * max(map(abs, a), default=0)
+    for i in range(max(start, 2 * f), len(a) - f, f // 2):
+        x = a[i:i + f]
+        pk = max(map(abs, x))
+        if pk > top and max(map(abs, a[i - f:i])) < pk / 5:  # loud, straight after quiet ...
+            y = a[i:i + 2 * f]
+            if sum((q - p) ** 2 for p, q in zip(y, y[1:])) > 0.4 * sum(p * p for p in y):  # ... and hiss, not a voice
+                return next(k for k in range(i, i + f) if abs(a[k]) > pk / 5)
+    return None
+
+
 def cut_to_script(wav, words, heard, lead=0.3, tail=0.5, level=650):
     """Cuts anything said before the first or after the last script word (Gemini sometimes speaks part of the
     instruction first) and shifts the word times to match. Returns (words, seconds)."""
@@ -131,6 +145,10 @@ def cut_to_script(wav, words, heard, lead=0.3, tail=0.5, level=650):
         if max(map(abs, a[i:i + f])) <= level:
             t1 = i / rate
             break
+    burst = noise_burst(a, rate, int((words[-1][-1][1] + 0.1) * rate))  # the gap before it can be too short for the test above
+    if burst and burst / rate < t1:
+        print(f"Cut a noise burst after the last word at {burst / rate:.2f}s")
+        t1 = burst / rate
     if t0 > 0.5:
         extra = " ".join(h[0] for h in heard if h[2] <= first)
         print(f"Cut {t0:.1f}s before the script" + (f" (heard: {extra[:200]})" if extra else ""))
@@ -138,7 +156,10 @@ def cut_to_script(wav, words, heard, lead=0.3, tail=0.5, level=650):
         t0 = 0.0
     with wave.open(wav, "wb") as w:
         w.setparams(params)
-        w.writeframes(pcm[int(t0 * rate) * 2:int(t1 * rate) * 2])
+        out, n = a[int(t0 * rate):int(t1 * rate)], rate // 50
+        for k in range(min(n, len(out))):  # 20 ms fade, so the cut itself never clicks
+            out[-1 - k] = out[-1 - k] * k // n
+        w.writeframes(out.tobytes())
     return shift(words, t0), t1 - t0
 
 

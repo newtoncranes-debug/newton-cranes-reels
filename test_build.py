@@ -31,6 +31,36 @@ class Pick(unittest.TestCase):
         self.assertEqual(b.slug("What Is a Wire Rope Hoist?"), "what-is-a-wire-rope-hoist")
 
 
+class Style(unittest.TestCase):
+    def test_every_build_starts_from_the_approved_style(self):
+        import os, tempfile
+        from unittest import mock
+        root, style = tempfile.mkdtemp(), os.path.join(b.EPS, b.STYLE)
+        self.assertTrue(os.path.exists(os.path.join(style, "src", "main.js")))
+        with open(os.path.join(b.EPS, "PROMPT.md"), encoding="utf-8") as f:
+            prompt = f.read()
+        b.shutil.copytree(style, os.path.join(root, b.STYLE), ignore=b.shutil.ignore_patterns("node_modules", "out", "stills", "audio"))
+        os.makedirs(os.path.join(root, "ep99-newest-old-style", "src"))
+        with open(os.path.join(root, "PROMPT.md"), "w", encoding="utf-8") as f:
+            f.write(prompt)
+        seen = {}
+
+        def claude(cmd, cwd, **kw):  # stands in for Claude writing the scene
+            seen["prompt"] = cmd[2]
+            with open(os.path.join(cwd, "src", "main.js"), encoding="utf-8") as f:
+                seen["scene"] = f.read()
+            with open(os.path.join(cwd, "src", "main.js"), "a", encoding="utf-8") as f:
+                f.write("// new")
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        item = {"id": "e1", "topic": "Jib Crane | Episode 30", "script": "Hi.\nBye.", "description": "d"}
+        with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b.subprocess, "run", claude):
+            label, folder = b.build(item)
+        with open(os.path.join(style, "src", "main.js"), encoding="utf-8") as f:
+            self.assertEqual(seen["scene"], f.read())
+        self.assertEqual((label, os.path.basename(folder)), (30, "ep100-jib-crane-episode-30"))
+        self.assertIn("Episode 30: <topic", seen["prompt"])
+
+
 class Piece(unittest.TestCase):
     def test_pieces_join_on_whole_frames(self):
         import json, os, re, tempfile

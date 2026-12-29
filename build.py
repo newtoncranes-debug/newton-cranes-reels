@@ -20,9 +20,10 @@ from publisher import SITE, ApiError, notify, site
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
 BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
-CARD_EP = "title 'EPISODE {}', sub = the title, split over two lines if long; it goes over the 'Welcome to Episode …' line"
-CARD_PLAIN = ("no episode number this time: keep the card's place and style but show only the title (no 'EPISODE' line, "
-              "nothing about episodes anywhere), over the line that introduces the topic")
+STYLE = "ep27-build-a-5-tonne-crane-rebuild"  # the look the client approved (29 Dec 2026): every Short starts from this folder
+CARD_EP = ("a second two-colour headline 'Episode {}: <topic in 2-4 words>' while the 'Welcome to Episode …' line is spoken, "
+           "then it leaves too (as in ../ep26-why-dont-steel-wheels-slip-on-steel-rails)")
+CARD_PLAIN = "none: this Short has no episode number, so nothing about episodes appears anywhere"
 CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:*)"
 
 
@@ -91,11 +92,11 @@ def build(e):
     if not mine:  # folders built before .entry reached the repo: match by title
         mine = [n for n, f in eps.items() if not entry_id(f) and f.endswith("-" + slug(e["topic"]))]
     num = min(mine) if mine else max(eps) + 1
-    base = eps[max(n for n in eps if n != num and n not in mine)]  # the newest other Short is the starting point
+    base = os.path.join(EPS, STYLE)
     for n in mine:
         shutil.rmtree(eps[n], ignore_errors=True)  # a rebuild starts clean
     folder = os.path.join(EPS, f"ep{num}-{slug(e['topic'])}")
-    shutil.copytree(base, folder, ignore=shutil.ignore_patterns("out", "stills", "node_modules", "audio", "events.json", ".entry"))
+    shutil.copytree(base, folder, ignore=shutil.ignore_patterns("out", "stills", "node_modules", "audio", "events.json", ".entry", "script.txt"))
     with open(os.path.join(folder, ".entry"), "w") as f:
         f.write(e["id"])
 

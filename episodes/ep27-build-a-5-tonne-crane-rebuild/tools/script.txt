@@ -1,0 +1,15 @@
+You need to move five tonnes across a factory, but nobody can lift it.
+So you add an electric hoist, with a motor that winds a wire rope.
+But now the load can only go up and down.
+So you hang the hoist from a trolley that rolls along a beam.
+But one beam only covers one line.
+So you put wheels under both ends, and the whole beam becomes a moving bridge.
+But a bridge needs something to ride on.
+So you add runway rails, high up on strong columns.
+But what if it travels too far?
+So you add limit switches and end stops.
+But what if someone tries to lift too much?
+So you add overload protection.
+Finally, you load test it before real work.
+You've built an EOT crane!
+Newton Crane Industries – Engineering the Movement.

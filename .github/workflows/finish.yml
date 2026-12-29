@@ -65,7 +65,7 @@ jobs:
             echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
           done
 
-      - name: Keep the episode source (the next episode starts from it)
+      - name: Keep the episode source
         run: |
           git config user.name "reels-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

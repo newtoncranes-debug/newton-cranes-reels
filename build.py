@@ -145,8 +145,12 @@ def assemble(folder, pieces):
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "out/video.mp4"], folder)
     run([sys.executable, "mix.py"], folder)
     final = os.path.join(folder, "out", "final.mp4")
+    # the frames are full-range JPEG colours; video players and YouTube/Instagram expect limited-range BT.709
     run(["ffmpeg", "-y", "-loglevel", "error", "-i", "out/video.mp4", "-i", "out/mix.wav", "-af", "loudnorm=I=-14:TP=-1.5",
-         "-ar", "48000", "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-c:a", "aac", "-b:a", "256k", "-shortest",
+         "-vf", "scale=in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+         "-ar", "48000", "-c:v", "libx264", "-crf", "15", "-maxrate", "20M", "-bufsize", "40M", "-preset", "slow",
+         "-c:a", "aac", "-b:a", "256k", "-shortest",
          "-movflags", "+faststart", final], folder)
     return final
 

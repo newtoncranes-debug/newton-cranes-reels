@@ -45,11 +45,11 @@ if (mode === 'stills') {
   await Promise.all([...Array(WK)].map(async (_, w) => {
     const a = a0 + w * per, b = Math.min(a1, a + per); if (a >= b) return;
     const segF = path.join(segDir, `seg_${w}.mp4`);
-    const ff = spawn(FF, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p', segF], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const ff = spawn(FF, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '10', '-pix_fmt', 'yuv420p', segF], { stdio: ['pipe', 'inherit', 'inherit'] });
     const { browser, page } = await open();
     for (let f = a; f < b; f++) {
       await page.evaluate(t => window.render(t), f / FPS);
-      const buf = await page.screenshot({ type: 'jpeg', quality: 95, timeout: 120000 });
+      const buf = await page.screenshot({ type: 'jpeg', quality: 100, timeout: 120000 });
       if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
       if ((f - a) % 60 === 0) console.log(`w${w} ${f - a}/${b - a} ${Math.round((Date.now() - T0) / 1000)}s`);
     }

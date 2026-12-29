@@ -239,7 +239,7 @@ def ensure_compatible(path, force=False):
     out = path + ".fixed.mp4"
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1",
            "-vf", "scale='min(1920,iw)':-2",
-           "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-maxrate", "20M", "-bufsize", "40M",
+           "-c:v", "libx264", "-crf", "15", "-preset", "slow", "-pix_fmt", "yuv420p", "-maxrate", "20M", "-bufsize", "40M",
            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"]
     if not 23 <= fps <= 30.5:
         cmd += ["-r", "30"]

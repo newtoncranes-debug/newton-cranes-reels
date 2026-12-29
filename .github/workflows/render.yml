@@ -17,7 +17,7 @@ on:
 jobs:
   piece:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false  # one flaky machine should not stop the other pieces
       matrix:
@@ -51,7 +51,7 @@ jobs:
           out="$GITHUB_WORKSPACE/pieces/piece-$(printf %02d ${{ matrix.i }}).mp4"
           for try in 1 2 3; do
             code=0
-            node tools/render.mjs . video --fps 60 --workers $(nproc) $(python ../../build.py piece . 16 ${{ matrix.i }}) \
+            node tools/render.mjs . video --fps 60 --q ssaa=1.5 --workers $(nproc) $(python ../../build.py piece . 16 ${{ matrix.i }}) \
               --out "$out" > render.log 2>&1 || code=$?  # (the step runs with bash -e)
             [ $code = 0 ] && [ -s "$out" ] && exit 0
             # what actually stopped it, readable on the run page without signing in (ffmpeg's follow-on noise left out)

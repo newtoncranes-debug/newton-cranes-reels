@@ -420,6 +420,10 @@ def sync_site(state, cfg, entries):
     items = state["videos"]
     for e in entries:
         key, old = "site:" + e["id"], items.get("site:" + e["id"])
+        if old and old["status"] == "held" and e["status"] == "approved":  # approved by mistake: take it back
+            site_status(old, "rejected", note="Held: approved by mistake. It was not posted.")
+            old["status"] = "failed"  # so a later approval starts over
+            continue
         if e["status"] != "approved" or (old and old["status"] != "failed"):
             continue  # a failed one that was rebuilt and approved again starts over
         items[key] = {"name": e["topic"], "created": e["updated"], "status": "queued", "attempts": 0,

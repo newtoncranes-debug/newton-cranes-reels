@@ -44,7 +44,7 @@ def kick(v=1.0):
 def hz(m): return 440 * 2 ** ((m - 69) / 12)
 
 mus = np.zeros((N, 2), np.float32)
-BPM = 100; B = 60 / BPM
+BPM = 120; B = 60 / BPM
 CH = [[62, 65, 69, 72, 76], [58, 62, 65, 69, 74], [55, 58, 62, 65, 69], [57, 62, 64, 67, 71]]
 BS = [38, 34, 31, 33]
 def bar_at(t): return int(t / (4 * B))

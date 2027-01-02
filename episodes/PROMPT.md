@@ -84,6 +84,13 @@ Rules: technically accurate, never invent specs or numbers, label illustrative e
 Frames take several seconds each here (no graphics card), so give long commands a long timeout, split them, and run at most two at once.
 - Render stills at the start of every phrase and at key moments: `node tools/render.mjs . stills <t1> <t2> ... --out stills` (times in seconds; phrase start times are in src/words.js). Open each JPG with the Read tool and look: is the subject framed and visible, is text readable and not overlapping other text, subtitles or the logo, does the picture match what is being said, has the title gone after the opening line, is the load believable and properly slung, does anything pass through something else, are the arrows on the thing they describe? Fix and re-check until every still is right.
 - Then check the whole film for script errors: render a still every 0.5 s from 0 to the end (DUR in src/words.js), e.g. `node tools/render.mjs . stills 0 0.5 1 1.5 ... --out stills/all`. The command stops with "PAGE ERROR" at the first time that throws; fix it and run again until every time renders. A single error anywhere ruins the whole video.
+- Then the layout, which the first reel made this way got wrong. Render a still in the middle of every title, label, dimension, sum and graph, open each one at full size, and answer these for each. One "no" means: move the camera, the picture (last number of a camera key) or the text, and look again.
+  1. Is the headline over plain sky, with no crane, rope or building behind a single letter? The opening and the last shot must leave y 230 to 470 empty: put the camera lower, further away or aimed higher, so that the whole crane stands below it. The same for the brand lines.
+  2. Is every letter of every label and sum over plain background: not over steel, the load, a rope, concrete, the captions or another text?
+  3. Is every text complete, at least 40 px from the left and right edge?
+  4. Is the part that the line is about fully in view, with nothing standing in front of it? Move or hide other parts that block it.
+  5. Does the graph leave the moving part free that it describes?
+  6. Is a sum readable for at least 1 s after its result, and is the picture not mid-fade or mid-cut at that moment?
 - Check the loop: `node tools/render.mjs . stills 0 <DUR> --out stills/loop`, open both and compare them closely. Any difference in background, vehicles, text or light is a glitch: fix it.
 - Finally run `node tools/render.mjs . events`; it must succeed (it writes events.json).
 Then stop. Reply with one line per phrase saying what is on screen.

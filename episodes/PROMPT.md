@@ -1,6 +1,6 @@
 You are building a new Newton Crane Industries animated Short ({which}), unattended. No one can answer questions: decide, build, check, finish.
 
-{start} Every new Short must look like it came from the same series. Read this folder's src/main.js, src/timeline.js, FACTS.md and README.md first: the scene is one short file, a pure function of t. It sets the look, the accuracy and the realism of every new Short. It is an overhead crane in a pale hall, with a hoist, a rope that runs truly through its wheels, a hook block and close-ups. Borrow parts from the other approved films when the topic needs them, and put them into this folder's look: ../ep41-how-does-a-tower-crane-grow/src/main.js (outdoors: a tower crane, a building and a town of plain white models), ../ep27-build-a-5-tonne-crane-rebuild/src/main.js (overhead crane: box girders, trolley, hoist with motor, gearbox and grooved drum, rails), ../ep26-why-dont-steel-wheels-slip-on-steel-rails/src/main.js (close-up of a mechanism: wheel, motor, gearbox), ../ep32-how-are-metro-bridge-sections-placed/src/main.js (launching girder, winch, hydraulics). Take the machines from them, not their dark surroundings. In ../HANDOVER.md only sections 6, 7 and 9 (structure, audio sync, motion) still apply; its colours, logo, cards and layout belong to older films. Ignore tools/retime.py and tools/words_recorded.json.
+{start} Every new Short must look like it came from the same series. Read this folder's src/main.js, src/timeline.js, FACTS.md and README.md first: the scene is one short file, a pure function of t. It sets the look, the accuracy and the realism of every new Short. It is an overhead crane in a pale hall, with a hoist, a rope that runs truly through its wheels, a hook block and close-ups. Borrow parts from the other approved films when the topic needs them, and put them into this folder's look: ../ep55-how-does-a-tower-crane-grow-calculated/src/main.js (outdoors: a tower crane, a building and a town of plain white models), ../ep27-build-a-5-tonne-crane-rebuild/src/main.js (overhead crane: box girders, trolley, hoist with motor, gearbox and grooved drum, rails), ../ep26-why-dont-steel-wheels-slip-on-steel-rails/src/main.js (close-up of a mechanism: wheel, motor, gearbox), ../ep32-how-are-metro-bridge-sections-placed/src/main.js (launching girder, winch, hydraulics). Take the machines from them, not their dark surroundings. In ../HANDOVER.md only sections 6, 7 and 9 (structure, audio sync, motion) still apply; its colours, logo, cards and layout belong to older films. Ignore tools/retime.py and tools/words_recorded.json.
 
 ## This Short
 Title (YouTube): {topic}
@@ -31,8 +31,8 @@ Feedback on the last version of this Short, which was rejected (fix this first; 
 - Last phrase(s) "Newton Crane Industries / Engineering the Movement": the brand lines in window.render over the finished crane at work, subtitles off.
 
 ## Surroundings (approved 2 Jan 2027: a full world of plain white models)
-- Indoors: the pale hall of this folder, with plain white columns, machines and stored goods. Outdoors: the white town of ../ep41-how-does-a-tower-crane-grow.
-- Fill the world, but with nothing that asks for attention: simple white masses (clay, clay2) on raised blocks, trees as white balls, no windows, no signs, no people, no lights, no colour. Lower near the crane, higher further away, fading into the haze. house(), tree() and the town loop in ep41's main.js do this.
+- Indoors: the pale hall of this folder, with plain white columns, machines and stored goods. Outdoors: the white town of ../ep55-how-does-a-tower-crane-grow-calculated.
+- Fill the world, but with nothing that asks for attention: simple white masses (clay, clay2) on raised blocks, trees as white balls, no windows, no signs, no people, no lights, no colour. Lower near the crane, higher further away, fading into the haze. house(), tree() and the town loop in ep55's main.js do this.
 - The only realistic things are the crane, its load, the work it does (for example the building it builds) and worker() figures on the site.
 - No empty foreground: put low white models there, clear of the crane, its load and the camera's path.
 - Keep enough shade in the whites (floor darker than the models, soft shadows) for shapes to read; nothing burnt out.
@@ -43,7 +43,9 @@ Feedback on the last version of this Short, which was rejected (fix this first; 
 ## Engineering overlays (approved 2 Jan 2027: "this is the quality we are moving forward with")
 Use the helpers in main.js: leader() for part names, dim() for dimensions with extension lines and arrowheads, vec() for forces, centre() for centre lines, arcLine() for angles, calc() for a sum, graph() for a live graph, scaleBar() and assume().
 - Draw on the 3D part itself. Force vectors are to one scale within a view, with a scale bar.
-- A sum builds line by line: the formula in symbols, then the values, then the result with its unit (kN, mm, m/s), tonnes in brackets for viewers. At most 3 lines, one sum at a time, held at least 1.5 s after the result.
+- A sum builds line by line: the formula in symbols, then the values, then the result with its unit (kN, mm, m/s), tonnes in brackets for viewers. At most 3 lines, one sum at a time, its lines about 0.25 s apart, the result held a little over 1 s.
+- Pace (approved 2 Jan 2027; a slower version "felt empty, like waiting for something"): sums build while the voice is speaking, never after it has gone quiet. No stretch without voice over about 4 s, and something always moves or builds in it. Show only as many sums as fit that pace.
+- Inside views happen on the crane: fly the camera into the real part, let its front fade away in place, show it working, fly back out (closeUp(), the ram and the fog lines in ../ep55-how-does-a-tower-crane-grow-calculated/src/main.js). No separate drawing, no stand, no cut.
 - The crane stands still or moves slowly while a sum builds. A value that changes goes on a small live graph with labelled axes that follows the mechanism.
 - Assumptions in small text under the picture (ideal, no friction, what is ignored).
 - Font JetBrains Mono, about 36 px for sums, never under 25 px. Text stays clear of ropes, steelwork, captions and the edges: move the picture aside with the last number of a camera key instead of writing over the crane.
@@ -51,7 +53,7 @@ Use the helpers in main.js: leader() for part names, dim() for dimensions with e
 
 ## Accuracy and realism (approved 2 Jan 2027; the client rejects films that get this wrong)
 - Loads are things this type of crane really lifts, at true size. Before modelling one, work out its weight from its size (concrete 2.4 t per cubic metre, steel 7.85) and ask whether this crane would lift it at that reach. A 7 m concrete floor piece of about 40 t was rejected; two floor planks (5 t), a bundle of 5.6 m bars (2 t) and a pack of formwork boards (1 t) were approved. Write sizes and weights in FACTS.md, never on screen unless the script gives them.
-- Fix one scale for the whole scene (here 1 unit = 1 m; in ep41 1 unit = 2 m) and check loads, parts and workers against it.
+- Fix one scale for the whole scene (here 1 unit = 1 m; in ep55 1 unit = 2 m) and check loads, parts and workers against it.
 - Slinging is correct: sling legs from one hook to real lifting points, tight, even angles, the hook straight above the middle of the load. Ropes always run from the trolley to the hook.
 - The path is physical: lift until clear of every obstacle, then travel or swing, then lower gently into a free spot. The empty hook rises before it moves away. Nothing passes through the building, the crane or another load.
 - Nobody stands or walks under a load or in its path.
@@ -64,7 +66,7 @@ Use the helpers in main.js: leader() for part names, dim() for dimensions with e
 - Every hit is seen as well as heard: a short camera shake (HITS in main.js), no sparks. Use pauses in the voice for the strongest hits. The words stay on the voiceover's own times.
 
 ## Loop (approved 31 Dec 2026: the last frame runs into the first)
-- render(DUR) must give the same picture as render(0): camera, crane, load, background, lights, traffic and text. Easiest: bring everything back to its place at 0. If the camera ends somewhere else, everything frame 0 sees must be repeated there: this folder's film ends with the crane lifting at the same height and speed as at the start; ep41 goes down to a framed picture on the floor that shows the first frame; ep32 repeats its world with LOOP.
+- render(DUR) must give the same picture as render(0): camera, crane, load, background, lights, traffic and text. Easiest: bring everything back to its place at 0. If the camera ends somewhere else, everything frame 0 sees must be repeated there: this folder's film ends with the crane lifting at the same height and speed as at the start; ep55 goes down to a framed picture on the floor that shows the first frame; ep32 repeats its world with LOOP.
 - Repeating motion (sway, beacon, traffic) completes whole cycles in DUR. No bright glint or flash at the join.
 - Brand lines fade out about 1 s before DUR, the title is fully back 0.15 s before DUR, and the first caption is not yet visible at 0.
 

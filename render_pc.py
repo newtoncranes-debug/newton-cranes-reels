@@ -298,9 +298,10 @@ if __name__ == "__main__":
         if not keys and keys_pc.ask():
             keys = keys_pc.load()
         window = os.dup(1)
-        log = open(os.path.join(ROOT, "render_pc.log"), "a", encoding="utf-8")
+        log = open(os.path.join(ROOT, "render_pc.log"), "a", encoding="utf-8", errors="replace", buffering=1)
         for fd in (1, 2):
             os.dup2(log.fileno(), fd)
+        sys.stdout = sys.stderr = log  # Python's own console objects do not survive the two lines above
         say("Newton Reels: you can keep working. Minimise this window, but do not close it while a reel is being made.")
     try:
         main(now)

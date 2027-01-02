@@ -1,0 +1,9 @@
+What is that small wheel doing? (crane sheave): credits
+
+Voiceover: supplied by Newton Crane Industries (audio/voiceover.wav).
+Picture: made in code with three.js (MIT); crane, layout, overlay and subtitle code carried over from ep27 and ep41; hall and load procedural.
+Lighting environment: three.js RoomEnvironment (MIT), procedural.
+Logo: the client's own transparent PNG (brand/company-logo-transparent.png).
+Fonts: Inter (SIL OFL 1.1), JetBrains Mono (SIL OFL 1.1); licences in fonts/.
+Music and sound effects: synthesized in code (mix.py, sfx_local.py); no samples used.
+Subtitle timing: from faster-whisper (voice.py).

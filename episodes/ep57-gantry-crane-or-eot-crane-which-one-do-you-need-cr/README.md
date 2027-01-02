@@ -9,3 +9,5 @@ Stills to check: 0, 5, 13, 16.5, 19.5, 23.6, 29.8, 33, 36.5, 39.5, 42, 45.06.
     python mix.py
 
 Then join as in ../../build.py, with the sound raised by `volume` to -14 LUFS plus `alimiter=limit=0.8:attack=3:release=60:level=false`. Loop check: stills 0 and 45.06 must be identical.
+
+Version 2 (layout corrected by hand, 2 Jan 2027; scene, sums and voice unchanged): no text runs over the crane, the coils, the building's edges or another text (`node tools/render.mjs . layout` says ok); leg loads stand under the bars of the graph; the crossed-out roof became the words "no building needed"; the closing lines stand together in the sky.

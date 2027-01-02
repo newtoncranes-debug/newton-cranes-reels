@@ -655,6 +655,8 @@ const CDASH = [26, 6, 5, 6];                                         // centre l
 const centre = (pts, a) => alpha(a, () => line(pts, LN, 2, CDASH));
 // leader: arrowhead on the part, thin line, short shelf under the name
 const leader = (s, v, dx, dy, a, size = 34, col = LN) => alpha(a, () => { const p = P2(v), k = eo(a), e = [p[0] + dx * k, p[1] + dy * k], r = dx >= 0 ? 1 : -1; MONO(600, size); const w = g.measureText(s).width + 10; line([p, e, [e[0] + r * w * k, e[1]]], col); tip(p, Math.atan2(-dy, -dx), 18, col); alpha(seg(a, .5, 1), () => txt(s, e[0] + r * 5, e[1] - size * .68, size, col, 600, r > 0 ? 'left' : 'right')); });
+// the same with the text at a fixed place (its end left of the part, its start right of it), so that it stays on plain background
+const to = (s, v, x, y, a, size = 32, col = LN) => { const q = px(v); leader(s, v, x - q[0], y - q[1], a, size, col); };
 // dimension between two points, moved out by off pixels, with extension lines
 const dim = (s, v0, v1, off, a, size = 34, side = 0) => alpha(a, () => { const p = P2(v0), q = P2(v1), L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], n = [-u[1] * off, u[0] * off], k = eo(a), e = 1 + 12 / Math.max(1, Math.abs(off)); const A = [p[0] + n[0], p[1] + n[1]], B = [q[0] + n[0], q[1] + n[1]], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], A1 = [lerp(m[0], A[0], k), lerp(m[1], A[1], k)], B1 = [lerp(m[0], B[0], k), lerp(m[1], B[1], k)]; if (off) { line([p, [p[0] + n[0] * e, p[1] + n[1] * e]], LN, 1.8); line([q, [q[0] + n[0] * e, q[1] + n[1] * e]], LN, 1.8); } line([A1, B1]); const t = Math.atan2(u[1], u[0]); tip(A1, t + Math.PI, 18); tip(B1, t, 18); if (Math.abs(u[0]) > .7) txt(s, m[0], m[1] - size * .72, size, LN, 600, 'center'); else txt(s, m[0] + (side || 1) * 14, m[1], size, LN, 600, side < 0 ? 'right' : 'left'); });
 // force vector from a point on the part; its length is true to the scale bar of the shot
@@ -673,9 +675,9 @@ const bxOf = t => 3.8 * Math.sin(TAU * t / DUR + 1.2), heOf = t => -2.85 + .5 * 
 const HITS = [[STOP, .6]];
 // ---------- camera: azimuth, elevation (degrees), distance, target, field of view, 1 = follows the block height, pixels the picture moves left, 1 = follows the trolley ----------
 const K = (az, el, d, x, y, z, f, b = 0, sx = 0, fx = 0) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [x + d * Math.cos(e) * Math.cos(a), y + d * Math.sin(e), z + d * Math.cos(e) * Math.sin(a), x, y, z, f, b, sx, fx]; };
-const S0 = K(88, 5, 88, -13, 5.6, 0, 30), SG = K(80, 6, 52, 0, 7.6, 0, 30), SE = K(66, 6, 31, EX + 1, 6.6, 1, 30);
-const CAM = track([[0, S0], [3.6, K(86, 5, 89, -13, 5.6, 0, 30)], [10.4, K(80, 6, 86, -12.5, 5.8, 0, 30)], [11.4, SE], [17.9, K(62, 6, 29, EX + 1, 6.6, 1, 30)], [18.9, SG], [26.2, K(82, 6, 50, 0, 7.6, 0, 30)],
-  [27.2, K(72, 3, 18, 0, GC + 3.0, 0, 30, 1, -250, 1)], [31.3, K(72, 3, 18, 0, GC + 3.0, 0, 30, 1, -250, 1)], [32.0, K(84, 7, 50, 0, 6.4, 0, 30)], [34.7, K(84, 7, 50, 0, 6.4, 0, 30)],
+const S0 = K(88, 5, 90, -11.7, 5.6, 0, 30), SG = K(80, 6, 52, 0, 7.6, 0, 30), SE = K(66, 6, 31, EX + 1, 8.0, 1, 30);
+const CAM = track([[0, S0], [3.6, K(86, 5, 90, -11.6, 5.6, 0, 30)], [10.4, K(80, 6, 88, -11.2, 5.8, 0, 30)], [11.4, SE], [17.9, K(62, 6, 30, EX + 1, 8.0, 1, 30)], [18.9, SG], [26.2, K(82, 6, 50, 0, 7.6, 0, 30)],
+  [27.2, K(72, 3, 18, 0, GC + 3.9, 0, 27, 1, -250, 1)], [31.3, K(72, 3, 18, 0, GC + 3.9, 0, 27, 1, -250, 1)], [32.0, K(84, 7, 50, 0, 6.4, 0, 30)], [34.7, K(84, 7, 50, 0, 6.4, 0, 30)],
   [35.3, K(72, 6, 40, EX + 1, 6.0, 2, 30)], [37.6, K(72, 6, 40, EX + 1, 6.0, 2, 30)], [38.3, K(82, 6, 52, 0, 6.2, 0, 30)], [40.6, K(82, 6, 52, 0, 6.2, 0, 30)], [43.2, S0], [DUR, S0]]);
 let S = {};
 function draw(t) {
@@ -699,9 +701,9 @@ function bars(t, a, xw) {                                                    // 
     const x0 = 470, y0 = 1335, wd = 520, ht = 110, sc = ht / 100; g.fillStyle = 'rgba(247,249,252,.82)'; g.fillRect(x0 - 100, y0 - ht - 62, wd + 120, ht + 105);
     const rB = WKN * xw / LSP, rA = WKN - rB;
     for (const v of [0, 50, 100]) { g.strokeStyle = 'rgba(20,38,74,.2)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y0 - v * sc); g.lineTo(x0 + wd, y0 - v * sc); g.stroke(); txt(String(v), x0 - 12, y0 - v * sc, 25, LN, 500, 'right'); }
-    line([[x0, y0], [x0, y0 - ht - 30]]); tip([x0, y0 - ht - 36], -Math.PI / 2, 16); line([[x0, y0], [x0 + wd + 10, y0]]); txt('R (kN)', x0 + 16, y0 - ht - 40, 25, LN, 600); txt('leg load', x0 + wd - 10, y0 + 28, 25, LN, 600, 'right');
-    for (const [i, v, nm] of [[0, rA, 'A'], [1, rB, 'B']]) { const bxp = x0 + 70 + i * 240; g.fillStyle = i ? FC : '#4a6a9e'; g.fillRect(bxp, y0 - v * sc, 120, v * sc); txt(nm, bxp + 60, y0 + 30, 30, LN, 800, 'center'); txt(v.toFixed(2), bxp + 60, y0 - v * sc - 22, 30, LN, 800, 'center'); }
-    g.setLineDash([9, 7]); g.strokeStyle = LN; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 - 49.05 * sc); g.lineTo(x0 + wd, y0 - 49.05 * sc); g.stroke(); g.setLineDash([]); txt('49.05 each at x = 10 m', x0 + wd, y0 - ht - 40, 25, LN, 500, 'right');
+    line([[x0, y0], [x0, y0 - ht - 30]]); tip([x0, y0 - ht - 36], -Math.PI / 2, 16); line([[x0, y0], [x0 + wd + 10, y0]]); txt('leg load R (kN)', x0 + 16, y0 - ht - 40, 25, LN, 600);
+    for (const [i, v, nm] of [[0, rA, 'A'], [1, rB, 'B']]) { const bxp = x0 + 70 + i * 240; g.fillStyle = i ? FC : '#4a6a9e'; g.fillRect(bxp, y0 - v * sc, 120, v * sc); txt(nm + '  ' + v.toFixed(2), bxp + 60, y0 + 30, 30, LN, 800, 'center'); }
+    g.setLineDash([9, 7]); g.strokeStyle = LN; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y0 - 49.05 * sc); g.lineTo(x0 + wd, y0 - 49.05 * sc); g.stroke(); g.setLineDash([]); txt('equal: 49.05', x0 + wd, y0 - ht - 40, 25, LN, 500, 'right');
   });
 }
 const assumes = (arr, a, y = 1418) => arr.forEach((s, i) => assume(s, a, y + i * 36));
@@ -716,24 +718,23 @@ window.render = t => {
   // 2, 3: the EOT crane: runway beams on the building's columns; the load path into the building
   { const e = 17.95;
     alpha(w(Tw(2, 'rails') - .2, e), () => { for (const s of [-1, 1]) { line([eP(-13, -.22, s * 5), eP(13, -.22, s * 5)], FC, 4.5); } });
-    leader('runway beam', eP(-4, -.5, 5), -30, 330, w(Tw(2, 'rails'), e), 34); leader('column', eP(12, 5.5, 5.9), -90, 40, w(Tw(2, 'columns') - .3, e), 34); leader('roof', eP(0, 4.5, 6.6), -60, -150, w(Tw(3, 'roof') - .3, e), 34);
+    leader('runway beam', eP(-4, -.5, 5), -30, 330, w(Tw(2, 'rails'), T(3, 0) + 1.2), 34); to('column', eP(12, -3.2, -5.9), 548, 1330, w(Tw(2, 'columns') - .3, e), 34); leader('roof', eP(0, 4.5, 6.6), -60, -150, w(Tw(3, 'roof') - .3, e), 34);
     const t0 = T(3, 0) + .05, hk = eP(bx_, he, tz), gd = eP(bx_, 1.56, tz), ends = [-1, 1].map(s => [eP(bx_, 1.56, s * 4.9), eP(bx_, .3, s * 5), eP(bx_, -.62, s * 5)]), cols = [-1, 1].map(s => [eP(colX, -1.0, s * 5.2), eP(colX, FL + .4, s * 5.9)]);
     alpha(w(t0, e - .3), () => { vpath(hk, gd, t, t0, .35); ends.forEach((q, i) => { vpath(gd, q[0], t, t0 + .5, .4); vpath(q[0], q[2], t, t0 + 1.0, .3); vpath(q[2], cols[i][0], t, t0 + 1.4, .3); vpath(cols[i][0], cols[i][1], t, t0 + 1.7, .5); }); });
-    leader('girder', eP(bx_, 1.56, tz + 2.2), 70, -110, w(t0 + .6, e - .3), 32); leader('foundation', eP(colX, FL + .3, 5.9), -70, 80, w(t0 + 1.9, e - .3), 32);
-    alpha(w(t0 + .2, e - .3), () => txt('The building carries the load', W / 2, 420, 40, FC, 800, 'center')); }
+    leader('girder', eP(bx_, 1.56, tz + 2.2), 70, -110, w(t0 + .6, e - .3), 32);
+    alpha(w(t0 + .2, e - .3), () => txt('The building carries the load', W / 2, 262, 40, FC, 800, 'center')); }
   // 4, 5: the gantry crane: legs on rails in the ground; the load path straight down the legs
   { const e = 26.3, t0 = T(5, 0) + .05, legs = [-1, 1].map(s => [V(s * GH, YB - .3, 0), V(s * GH, YR + .05, 0)]);
     alpha(w(Tw(4, 'legs') - .2, e), () => { for (const s of [-1, 1]) line([V(s * GH, YR + .2, -26), V(s * GH, YR + .2, 26)], FC, 4.5, null); });
     leader('leg', V(-GH, 6.2, 0), 190, -20, w(Tw(4, 'legs') - .2, e), 34); leader('ground rail', V(GH, YR + .2, 9), -60, 110, w(Tw(4, 'rails') - .2, e), 34);
     alpha(w(t0, e - .3), () => { vpath(hookG, V(gx, YB + .65, 0), t, t0, .35); legs.forEach((q, i) => { vpath(V(gx, YB + .65, 0), V(q[0].x, YB + .65, 0), t, t0 + .5, .5); vpath(q[0], q[1], t, t0 + 1.0, .7); }); });
     alpha(w(t0 + .2, e - .3), () => txt('Legs carry the load', W / 2, 420, 40, FC, 800, 'center'));
-    // no building is needed: the roof it does not need, crossed out in red
-    { const cx = W / 2, cy = 545, hs = [[cx - 130, cy + 70], [cx - 130, cy - 10], [cx, cy - 80], [cx + 130, cy - 10], [cx + 130, cy + 70], [cx - 130, cy + 70]]; alpha(w(Tw(5, 'building') - .2, e), () => { line(hs, BAD, 3, [16, 10]); cross([cx, cy + 5], 55, 1); txt('no building', cx, cy + 125, 32, BAD, 700, 'center'); }); } }
+    alpha(w(Tw(5, 'building') - .2, e), () => txt('no building needed', W / 2, 480, 32, LN, 600, 'center')); }
   // 6: W = m g on the hanging coil; the arrow to scale 0.03 m per kN
   { const e = 31.6, ks = .015, tt =[Tw(6, 'ten'), Tw(6, 'coil') + .1, Tw(6, 'ninety-eight')];
-    calc(['W = m g', 'W = 10,000 kg × 9.81 m/s²', 'W = 98,100 N = 98.1 kN (10 t)'], tt, t, 50, 245, null, e);
-    alpha(w(tt[2], e), () => { vec(coilG, V(gx, h + GC - WKN * ks, 0), grow(tt[2] + .3, .6), LN, 6); const p = px(V(gx, h + GC - WKN * ks, 0)); txt('W', p[0] + 26, p[1] - 10, 38, LN, 800); });
-    scaleBar(V(gx, 0, 0), V(gx, 20 * ks, 0), 880, 1330, w(tt[2], e)); { const a_ = w(tt[0], e); assume('Example: 10 t coil.', a_, 1418, 620); assume('Self weight, wind, lifting factor ignored.', a_, 1452, 620); } }
+    calc(['W = m g', 'W = 10,000 kg × 9.81 m/s²', 'W = 98,100 N = 98.1 kN (10 t)'], tt, t, 50, 225, null, e);
+    alpha(w(tt[2], e), () => { vec(coilG, V(gx, h + GC - WKN * ks, 0), grow(tt[2] + .3, .6), LN, 6); const p = px(V(gx, h + GC - WKN * ks, 0)); txt('W', p[0] + 26, p[1] - 45, 38, LN, 800); });
+    scaleBar(V(gx, 0, 0), V(gx, 20 * ks, 0), 880, 1330, w(tt[2], e)); { const a_ = w(tt[0], e); alpha(a_, () => ['Example: 10 t coil.', 'Self weight, wind and', 'lifting factor ignored.'].forEach((q, i) => txt(q, 50, 398 + i * 34, 27, '#33415f', 500))); } }
   // 7: R_B = W x / L with the trolley moving, dimensions L and x, live bars
   { const e = 35.0, tt = [32.0, 32.6, 33.2], xw = clamp(xt, 0, 20), yy = 14.0;
     const legA = V(-GH, yy, 0), legB = V(GH, yy, 0), tro = V(gx, yy, 0), a = w(31.9, e, .4);
@@ -744,11 +745,12 @@ window.render = t => {
     bars(t, a, xw); assumes(['Example: 10 t, 20 m span, x = 18 m.', 'Self weight, wind, lifting factor ignored.'], w(32.0, e));
     // at rest: the reactions to one scale, leg B glows
     const ks = .04, a2 = Math.max(w(STOP + .1, 35.1), w(38.4, 40.8));
-    alpha(a2, () => { vec(V(GH, YR + .02, 0), V(GH, YR + .02 + WKN * xw / LSP * ks, 0), grow(STOP + .5, .5), FC, 7); vec(V(-GH, YR + .02, 0), V(-GH, YR + .02 + WKN * (1 - xw / LSP) * ks, 0), grow(STOP + .5, .5), FC, 7); const p = px(V(GH, YR + .02 + 88.29 * ks, 0)), q = px(V(-GH, YR + 1, 0)); alpha(w(STOP + .1, 35.1), () => { txt('R_B = 88.29 kN', p[0] - 24, p[1] - 30, 30, FC, 800, 'right'); txt('R_A = 9.81 kN', q[0] + 30, q[1] - 70, 30, FC, 800, 'left'); }); });
-    scaleBar(V(0, 0, 3), V(0, 20 * ks, 3), 760, 1200, a2, '20 kN'); }
+    alpha(a2, () => { vec(V(GH, YR + .02, 0), V(GH, YR + .02 + WKN * xw / LSP * ks, 0), grow(STOP + .5, .5), FC, 7); vec(V(-GH, YR + .02, 0), V(-GH, YR + .02 + WKN * (1 - xw / LSP) * ks, 0), grow(STOP + .5, .5), FC, 7); const p = px(V(GH, YR + .02 + 88.29 * ks, 0)), q = px(V(-GH, YR + 1, 0)); alpha(w(STOP + .1, 35.1), () => { txt('R_B', p[0] + 34, p[1] + 40, 32, FC, 800); }); });
+    to('R_A', V(-GH, YR + .5, 0), 290, 880, w(STOP + .1, 35.1), 32, FC);
+    scaleBar(V(0, 0, 3), V(0, 20 * ks, 3), 90, 1330, a2, '20 kN'); }
   // 8: the same sum on the two runway beams of the EOT crane; closing label
   { const e = 37.9, ks = .04, a = w(35.3, e, .3), xE = 5 - tz, rB = WKN * xE / 10, rA = WKN - rB, yb = -.85;
-    alpha(a, () => { for (const [s, r, nm] of [[-1, rB, 'R_B'], [1, rA, 'R_A']]) { vec(eP(bx_, yb - r * ks, s * 5), eP(bx_, yb, s * 5), grow(35.9, .5), FC, 7); const p = px(eP(bx_, yb - r * ks, s * 5)); if (s < 0) txt(nm + ' = ' + r.toFixed(2) + ' kN', p[0] + 30, p[1] + 6, 28, FC, 800, 'left'); else txt(nm + ' = ' + r.toFixed(2) + ' kN', p[0], p[1] + 80, 28, FC, 800, 'center'); } });
+    alpha(a, () => { for (const [s, r, nm] of [[-1, rB, 'R_B'], [1, rA, 'R_A']]) { vec(eP(bx_, yb - r * ks, s * 5), eP(bx_, yb, s * 5), grow(35.9, .5), FC, 7); const p = px(eP(bx_, yb - r * ks, s * 5)); if (s < 0) txt(nm + ' = ' + r.toFixed(2) + ' kN', p[0] + 30, p[1] + 6, 28, FC, 800, 'left'); else to(nm + ' = ' + r.toFixed(2) + ' kN', eP(bx_, yb - r * ks, s * 5), 360, 1180, a, 28, FC); } });
     scaleBar(eP(0, 0, 0), eP(0, 20 * ks, 0), 800, 1300, a); assumes(['Same sum for the EOT crane:', '10 t at 0.9 of its span (example).'], a);
     leader('Indoors under a roof: EOT', eP(0, 5.4, 0.5), 20, -240, w(Tw(8, 'indoors'), e), 30); }
   // 9: outdoors
@@ -757,7 +759,7 @@ window.render = t => {
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const lw = 141; alpha(.7, () => g.drawImage(logo, 64, 84, lw, lw * logo.height / logo.width));   // client: transparent PNG, top left, 70% opacity
   alpha(Math.max(1 - seg(t, TITLE - .35, TITLE), seg(t, DUR - .5, DUR - .15)), () => rich([['A crane with legs, '], ['or one hung from a building?', 1]], 340, 800, 64, 960));
   alpha(env(t, T(1) - .05, 10.7, .25, .3), () => rich([['Episode 30: '], ['Gantry or EOT crane', 1]], 340, 800, 66, 1000));
-  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 1560); });
+  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 428); });
 };
 // ---------- sound events for mix.py ----------
 window.EV = [
@@ -819,7 +821,7 @@ window.render = t => {
   let dip = 0; for (const q of [DIP1, DIP2, DIP3]) dip = Math.max(dip, 1 - Math.abs(t - q) / .14); alpha(dip, () => { g.fillStyle = '#f3f6f9'; g.fillRect(0, 0, W, H); });
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const lw = 141; alpha(.7, () => g.drawImage(logo, 64, 84, lw, lw * logo.height / logo.width));   // client: transparent PNG, top left, 70% opacity
   alpha(Math.max(1 - seg(t, TITLE - .35, TITLE), seg(t, DUR - .5, DUR - .15)), () => { rich([['What is that']], 320, 800, 74, 1000); rich([['small wheel doing?', 1]], 410, 800, 80, 1000); });
-  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 1560); });
+  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 428); });
 };
 // ---------- sound events for mix.py ----------
 const both = t => [{ type: 'land', t }, { type: 'clank', t }];

@@ -1,0 +1,10 @@
+# Facts (illustrative crane, not a real model; 1 unit = 1 m)
+- Reeving: one rope, four parts: fixed end on the trolley, under bottom sheave 2, over the top sheave, under bottom sheave 1, up to the drum. 8 t / 4 = 2 t per part; each bottom sheave has two parts, so its share of the pin load is 2 + 2 = 4 t; 4 + 4 = 8 t. Lifting 1 m shortens four parts by 1 m each, so the drum winds 4 m. Script and client's steps; the code checks that the total rope length stays the same.
+- Calculations on screen, g = 9.81 m/s2: W = m g = 8000 x 9.81 = 78.48 kN; F = W / 4 = 19.62 kN (2 t); R = 2 F = 39.24 kN (4 t); W = R1 + R2 = 78.48 kN; L = n h = 4 x 1 = 4 m; rope speed 4 x 0.25 = 1 m/s; work W h = F L = 78.48 kJ. Force vectors are to the scale bar of each view.
+- Assumptions, on screen: no friction, hook block weight ignored, rope parts vertical. With them, the rope part at the drum carries somewhat more than 2 t.
+- Speeds follow the reeving: hook 0.25 m/s, drum rope 1 m/s; bottom sheaves turn at 3x and 1x, the top one at 2x.
+- Sizes: rope 14 mm, sheaves 280 mm (20 x rope, the client's example; "Example. The ratio depends on duty class and standard"), drum 350 mm.
+- Load: press tool (die set) 1.7 x 1.15 x 0.69 m; the modelled plates, blocks and pillars hold 1.0 m3 of steel x 7.85 = about 8 t. Four-leg chain sling on one hook; the operator stands clear with a remote control.
+- Groove: radius slightly larger than half the rope diameter; too small pinches the rope, too large lets it flatten; depth at least 1.5 x rope diameter, flare 42 to 52 degrees (NSW Government, dogging and rigging guide, page "Sheaves"). The model has 46 degrees and 7.5 mm (shown as an example), 5.5 mm and 12 mm for the wrong ones. No factor such as 0.53 d is shown: no open source was found.
+- D / d: 100 / 14 = 7.1 (illustrative small wheel) and 20 x 14 = 280 mm (client's example). Display pieces are enlarged; the front rim of the display wheels is cut away to show the bend.
+- The front plate of the hook block and a sector of the sheave are taken off to show the inside; a real block never runs like that.

@@ -1,6 +1,6 @@
 You are building a new Newton Crane Industries animated Short ({which}), unattended. No one can answer questions: decide, build, check, finish.
 
-{start} Every new Short must look like it came from the same series. Read this folder's src/main.js, src/timeline.js, FACTS.md and README.md first: the scene is one short file, a pure function of t. It sets the look, the accuracy and the realism of every new Short. Borrow parts from the other approved films when the topic needs them, and put them into this folder's look: ../ep27-build-a-5-tonne-crane-rebuild/src/main.js (overhead crane: box girders, trolley, hoist with motor, gearbox and grooved drum, rails), ../ep26-why-dont-steel-wheels-slip-on-steel-rails/src/main.js (close-up of a mechanism: wheel, motor, gearbox), ../ep32-how-are-metro-bridge-sections-placed/src/main.js (launching girder, winch, hydraulics). Take the machines from them, not their dark surroundings. In ../HANDOVER.md only sections 6, 7 and 9 (structure, audio sync, motion) still apply; its colours, logo, cards and layout belong to older films. Ignore tools/retime.py and tools/words_recorded.json.
+{start} Every new Short must look like it came from the same series. Read this folder's src/main.js, src/timeline.js, FACTS.md and README.md first: the scene is one short file, a pure function of t. It sets the look, the accuracy and the realism of every new Short. It is an overhead crane in a pale hall, with a hoist, a rope that runs truly through its wheels, a hook block and close-ups. Borrow parts from the other approved films when the topic needs them, and put them into this folder's look: ../ep41-how-does-a-tower-crane-grow/src/main.js (outdoors: a tower crane, a building and a town of plain white models), ../ep27-build-a-5-tonne-crane-rebuild/src/main.js (overhead crane: box girders, trolley, hoist with motor, gearbox and grooved drum, rails), ../ep26-why-dont-steel-wheels-slip-on-steel-rails/src/main.js (close-up of a mechanism: wheel, motor, gearbox), ../ep32-how-are-metro-bridge-sections-placed/src/main.js (launching girder, winch, hydraulics). Take the machines from them, not their dark surroundings. In ../HANDOVER.md only sections 6, 7 and 9 (structure, audio sync, motion) still apply; its colours, logo, cards and layout belong to older films. Ignore tools/retime.py and tools/words_recorded.json.
 
 ## This Short
 Title (YouTube): {topic}
@@ -24,25 +24,34 @@ Feedback on the last version of this Short, which was rejected (fix this first; 
 - Top left the transparent logo, small, at 70% opacity, no card behind it. No company name or "HOW MACHINES WORK" header next to it, nothing top right, no website address. Leave that part of window.render as it is.
 - The title question, as a two-colour headline (navy, second line red: rich()), shows only during the opening line and is gone when phrase 1 starts (it comes back only in the last half second, for the loop). Nothing may stay on screen for the whole film except the logo and the subtitles: no permanent title, checklist, counter or panel.
 - Episode headline: {card}.
-- Short text only when it helps, one tag at a time, gone after about 2 s: head() for the step (red = problem, green = solved), label() with a red pointer line for a part as it is named, its dot exactly on that part. Tags are white with navy letters and a coloured line; nothing is written directly over the crane without one.
+- Names and calculations are engineering overlays, as in a technical drawing. No tags, rounded boxes, ticks, crosses, thick arrows or big result plates. See "Engineering overlays".
 - Word-by-word subtitles with a box in the logo's red (CAP) and white text on the spoken word: keep subs() as it is (navy words on a soft white band).
 - Show what the line says, where it happens. If a line is about a direction, a reach or a limit, draw arrows for it (what it can do, and in red with a cross what it cannot). If a line puts a part somewhere, go close, mark the spot first ("Wheels go here"), then bring the part in with an arrow.
 - A person, if shown, is worker() from main.js.
 - Last phrase(s) "Newton Crane Industries / Engineering the Movement": the brand lines in window.render over the finished crane at work, subtitles off.
 
 ## Surroundings (approved 2 Jan 2027: a full world of plain white models)
-- Fill the world, but with nothing that asks for attention: simple white masses (clay, clay2) on raised blocks, trees as white balls, no windows, no signs, no people, no lights, no colour. Lower near the crane, higher further away, fading into the haze. house(), tree() and the town loop in main.js do this.
-- Indoor topics get the same treatment: a pale hall with plain white columns, walls, machines and stored goods, instead of a town.
+- Indoors: the pale hall of this folder, with plain white columns, machines and stored goods. Outdoors: the white town of ../ep41-how-does-a-tower-crane-grow.
+- Fill the world, but with nothing that asks for attention: simple white masses (clay, clay2) on raised blocks, trees as white balls, no windows, no signs, no people, no lights, no colour. Lower near the crane, higher further away, fading into the haze. house(), tree() and the town loop in ep41's main.js do this.
 - The only realistic things are the crane, its load, the work it does (for example the building it builds) and worker() figures on the site.
 - No empty foreground: put low white models there, clear of the crane, its load and the camera's path.
 - Keep enough shade in the whites (floor darker than the models, soft shadows) for shapes to read; nothing burnt out.
 - weather(material, ...) for worn steel, paint and concrete on the crane; bake(group) merges static detail into one mesh per material. Bake everything that does not move.
 - Glows and sky go into noAO, or their squares show in the shading pass.
-- Rendering has no graphics card and a time limit. This folder's film is the upper limit for detail: do not add more models than it has, and remove its tower crane, building and loads when the topic does not use them.
+- Rendering has no graphics card and a time limit. This folder's film is the upper limit for detail: do not add more models than it has, and remove its hook block close-ups, display stand and load when the topic does not use them.
+
+## Engineering overlays (approved 2 Jan 2027: "this is the quality we are moving forward with")
+Use the helpers in main.js: leader() for part names, dim() for dimensions with extension lines and arrowheads, vec() for forces, centre() for centre lines, arcLine() for angles, calc() for a sum, graph() for a live graph, scaleBar() and assume().
+- Draw on the 3D part itself. Force vectors are to one scale within a view, with a scale bar.
+- A sum builds line by line: the formula in symbols, then the values, then the result with its unit (kN, mm, m/s), tonnes in brackets for viewers. At most 3 lines, one sum at a time, held at least 1.5 s after the result.
+- The crane stands still or moves slowly while a sum builds. A value that changes goes on a small live graph with labelled axes that follows the mechanism.
+- Assumptions in small text under the picture (ideal, no friction, what is ignored).
+- Font JetBrains Mono, about 36 px for sums, never under 25 px. Text stays clear of ropes, steelwork, captions and the edges: move the picture aside with the last number of a camera key instead of writing over the crane.
+- Every number comes from the script, from the client's steps, or from a sum shown on screen. Check each sum by calculating it, with the same rounding in every line. Never show a standard value without a source.
 
 ## Accuracy and realism (approved 2 Jan 2027; the client rejects films that get this wrong)
 - Loads are things this type of crane really lifts, at true size. Before modelling one, work out its weight from its size (concrete 2.4 t per cubic metre, steel 7.85) and ask whether this crane would lift it at that reach. A 7 m concrete floor piece of about 40 t was rejected; two floor planks (5 t), a bundle of 5.6 m bars (2 t) and a pack of formwork boards (1 t) were approved. Write sizes and weights in FACTS.md, never on screen unless the script gives them.
-- Fix one scale for the whole scene (here 1 unit = 2 m) and check loads, parts and workers against it.
+- Fix one scale for the whole scene (here 1 unit = 1 m; in ep41 1 unit = 2 m) and check loads, parts and workers against it.
 - Slinging is correct: sling legs from one hook to real lifting points, tight, even angles, the hook straight above the middle of the load. Ropes always run from the trolley to the hook.
 - The path is physical: lift until clear of every obstacle, then travel or swing, then lower gently into a free spot. The empty hook rises before it moves away. Nothing passes through the building, the crane or another load.
 - Nobody stands or walks under a load or in its path.
@@ -52,10 +61,10 @@ Feedback on the last version of this Short, which was rejected (fix this first; 
 ## Sound (approved 31 Dec 2026: the machine makes the rhythm)
 - The score runs at 120 beats per minute: a beat every 0.5 s, counted from 0. Put every visible impact (a part locking in, a load landing, a bolt, a stop) on that grid, at the grid time nearest to the word it belongs to, and give it a sound event at the same time (land, clank, or both).
 - When several like parts go in, let the hits come faster: 1 s apart, then 0.5 s, then 0.25 s, with a small counter that disappears afterwards.
-- Every hit is seen as well as heard: a short camera shake and a ring of sparks (hit and burst() in main.js). Use pauses in the voice for the strongest hits. The words stay on the voiceover's own times.
+- Every hit is seen as well as heard: a short camera shake (HITS in main.js), no sparks. Use pauses in the voice for the strongest hits. The words stay on the voiceover's own times.
 
 ## Loop (approved 31 Dec 2026: the last frame runs into the first)
-- render(DUR) must give the same picture as render(0): camera, crane, load, background, lights, traffic and text. Easiest: bring everything back to its place at 0. If the camera ends somewhere else, everything frame 0 sees must be repeated there: this folder's film goes down to a framed picture on the floor that shows the first frame, ep32 repeats its world with LOOP.
+- render(DUR) must give the same picture as render(0): camera, crane, load, background, lights, traffic and text. Easiest: bring everything back to its place at 0. If the camera ends somewhere else, everything frame 0 sees must be repeated there: this folder's film ends with the crane lifting at the same height and speed as at the start; ep41 goes down to a framed picture on the floor that shows the first frame; ep32 repeats its world with LOOP.
 - Repeating motion (sway, beacon, traffic) completes whole cycles in DUR. No bright glint or flash at the join.
 - Brand lines fade out about 1 s before DUR, the title is fully back 0.15 s before DUR, and the first caption is not yet visible at 0.
 
@@ -63,7 +72,7 @@ For "build it up" scripts (problem, then the part that solves it) follow ../ep27
 
 ## What to change
 1. src/timeline.js first, because it is still cut for the copied film's script and may throw until you fix it: BRAND = just before the first brand phrase, the number of phrases that get subtitles (all before the brand phrases), and BREAK = the words that start a new subtitle group (at most 6 words on screen at a time).
-2. src/main.js: the title and tags in window.render, the times block (T(phrase, word) / Tw(phrase, 'word') from words of THIS script; its fixed seconds belong to the copied film), CAM, the loads and parts this topic needs, motion, labels and arrows, and window.EV. Remove what belongs only to the copied film (its climbing steps, loads, tags, notes). Keep Math.random seeded, keep window.DUR, window.render, window.EV and window.READY, and keep one {{ type: 'music', t: 0, a, b, end: BRAND }} event with 0 < a < b < end. Use only the sound event types that mix.py handles.
+2. src/main.js: the title and overlays in window.render, the times block (T(phrase, word) / Tw(phrase, 'word') from words of THIS script; its fixed seconds belong to the copied film), CAM, the loads and parts this topic needs, motion, labels and arrows, and window.EV. Remove what belongs only to the copied film (its own sums, loads, display stand, notes). Keep Math.random seeded, keep window.DUR, window.render, window.EV and window.READY, and keep one {{ type: 'music', t: 0, a, b, end: BRAND }} event with 0 < a < b < end. Use only the sound event types that mix.py handles.
 3. FACTS.md (every on-screen claim and its basis; anything not in the script is left out or marked Illustrative) and README.md (title, length, stills times): rewrite them for this Short.
 
 Rules: technically accurate, never invent specs or numbers, label illustrative examples. Text stays between y 230 and y 1450, clear of the logo and subtitles, and inside the frame at both sides. Motion is physical: wheels turn by distance / radius, ropes follow the hook.

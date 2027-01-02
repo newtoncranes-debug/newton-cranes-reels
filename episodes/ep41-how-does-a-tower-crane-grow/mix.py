@@ -157,10 +157,10 @@ for e in EV:
         add(fx, (x * a * .08).astype(np.float32), t0, 1, 0)
 fx *= (1 - .45 * speak)[:, None]
 
-mix = voice * 1.0 + mus * .2 + fx * .45
+mix = voice * 1.0 + mus * .09 + fx * .32
 mix[:, 0] = limit(mix[:, 0], .95); mix[:, 1] = limit(mix[:, 1], .95)
 os.makedirs(os.path.join(HERE, 'out'), exist_ok=True)
 sf.write(os.path.join(HERE, 'out', 'mix.wav'), mix, SR, subtype='PCM_24')
-for name, b in (('voice', voice), ('music', mus * .2), ('fx', fx * .45)):
+for name, b in (('voice', voice), ('music', mus * .09), ('fx', fx * .32)):
     r = np.sqrt(np.mean(b ** 2) + 1e-12); print(f'{name:6s} rms {20 * np.log10(r):6.1f} dBFS')
 print('out/mix.wav', round(DUR, 2), 's')

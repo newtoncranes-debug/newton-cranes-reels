@@ -20,7 +20,7 @@ from publisher import SITE, ApiError, notify, site
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
 BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
-STYLE = "ep41-how-does-a-tower-crane-grow"  # the look the client approved (2 Jan 2027): every Short starts from this folder
+STYLE = "ep50-what-does-a-crane-sheave-do"  # the look the client approved (2 Jan 2027): every Short starts from this folder
 CARD_EP = ("a second two-colour headline 'Episode {}: <topic in 2-4 words>' while the 'Welcome to Episode …' line is spoken, "
            "then it leaves too (as in ../ep26-why-dont-steel-wheels-slip-on-steel-rails)")
 CARD_PLAIN = "none: this Short has no episode number, so nothing about episodes appears anywhere"

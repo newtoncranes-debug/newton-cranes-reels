@@ -283,7 +283,7 @@ def main(now=False):
         elif not (online and keys and (now or not fresh(".failed", PAUSE)) and make_next()):
             break
     if now:
-        say("Please look at the page, then click the icon again." if fresh(".failed", 120) else "Nothing more to make: the stock is full, or no topic is waiting." if online else "Nothing more can be made without internet.")
+        say("The keys are not complete yet, so no new reel can be made. Click the icon again to go on." if not keys else "Please look at the page, then click the icon again." if fresh(".failed", 120) else "Nothing more to make: the stock is full, or no topic is waiting." if online else "Nothing more can be made without internet.")
     page()
     home()
 

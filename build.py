@@ -36,6 +36,12 @@ START_FIX = ("Working folder: this folder ({folder}). It already holds the finis
              "and whatever the freshly recorded voiceover's new word times break. If the feedback is empty, the corrections are already in the files. "
              "\"What to change\" below is already done. Always add one line to README.md saying what you changed (or that nothing needed changing). "
              "The film whose look the client approved is ../{base}.")
+LAYOUT_FIX = ("This folder holds the finished scene of a Short (src/main.js). `node tools/render.mjs . layout` looked at every text of the film and found these "
+              "problems, each with its seconds:\n{}\n\nFix them in src/main.js and change nothing else: move the text or its label line to plain sky, ground or a pale wall, "
+              "or move the camera or the picture a little. Do not shorten or remove a sum, do not make text smaller than 24 px, and keep the voice, the times, the animation "
+              "and the loop (first and last picture equal). Every label line must still point at the part it names: look at a still of each one you moved. "
+              "Run the check again until it says 'layout ok'.")
+LEFT = "layout.txt"  # in the episode folder: what the layout check still found after the corrections
 CLAUDE_TOOLS = "Read Write Edit Glob Grep Bash(node tools/render.mjs:*) Bash(ls:*)"
 
 
@@ -112,6 +118,25 @@ def last_version(folder, script):
     return files if said == script_lines(script) and "const CAP = " in files["src/main.js"] else None  # CAP (logo-red subtitles) marks the approved look
 
 
+def claude(folder, prompt):
+    r = subprocess.run(["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
+                        "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60, input=prompt,  # stdin: Windows limits a command line to 32,000 characters
+                       capture_output=True, encoding="utf-8", errors="replace")
+    print(r.stdout, r.stderr, sep="\n", flush=True)
+    return r
+
+
+def layout(folder):
+    """Texts that run into each other, stand on the crane or are cut off, one per line; [] when the layout is clean."""
+    r = subprocess.run([shutil.which("node") or "node", "tools/render.mjs", ".", "layout"], cwd=folder, capture_output=True,
+                       encoding="utf-8", errors="replace", timeout=40 * 60)  # seconds on the PC, many minutes without a graphics card
+    found = [ln for ln in r.stdout.splitlines() if re.match(r"[\d.]+-[\d.]+ s: ", ln)]
+    print("Layout:", *(found or [r.stdout.strip()[-200:]]), sep="\n  ", flush=True)
+    if r.returncode and not found:
+        raise RuntimeError(f"the layout check failed: {r.stderr.strip()[-300:]}")
+    return found
+
+
 def build(e, taken=()):
     """Returns (label, folder). label is the episode number shown in the video, or 0 for a Short without one."""
     eps = episodes()  # folder numbers are an internal counter; only the label is shown
@@ -145,14 +170,19 @@ def build(e, taken=()):
         description=e["description"], lines=lines, start=(START_FIX if last else START_NEW).format(folder=os.path.basename(folder), base=STYLE), steps=e.get("steps") or "", note=e.get("note") or "")
     extra = ("README.md",) if last else ()  # a fix may need no scene change, but it always gets a README line
     before = scene(folder, extra)
-    r = subprocess.run(["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
-                        "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60, input=prompt,  # stdin: Windows limits a command line to 32,000 characters
-                       capture_output=True, encoding="utf-8", errors="replace")
-    print(r.stdout, r.stderr, sep="\n", flush=True)
+    r = claude(folder, prompt)
     if r.returncode or scene(folder, extra) == before:  # e.g. the Pro plan's usage limit: Claude answers but writes nothing
         said = (r.stdout.strip() or r.stderr.strip())[-400:]
         raise RuntimeError(f"Claude did not write the scene (exit {r.returncode}): {said or 'no output'}")
 
+    left = layout(folder)
+    for _ in range(2):
+        if not left:
+            break
+        claude(folder, LAYOUT_FIX.format("\n".join(left)))
+        left = layout(folder)
+    with open(os.path.join(folder, LEFT), "w", encoding="utf-8") as f:  # finish() shows them to the client
+        f.write("\n".join(left))
     run(["node", "tools/render.mjs", ".", "events"], folder)
     return label, folder
 
@@ -212,7 +242,13 @@ def finish(e, final):
                           headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip(), "Content-Type": "video/mp4"})
     if not r.ok:
         raise ApiError(f"upload -> {r.status_code}: {r.text[:300]}")
-    set_status(e, "ready", note="", preview_url=f"api.php?a=video&id={e['id']}")
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(final))), LEFT), encoding="utf-8") as f:
+            left = f.read().strip()
+    except OSError:  # a film without the check, such as one uploaded by hand
+        left = ""
+    note = f"Please look at these moments before you approve, the layout check is not sure about them:\n{left}"[:900] if left else ""
+    set_status(e, "ready", note=note, preview_url=f"api.php?a=video&id={e['id']}")
     notify(f"🎬 Ready for your approval: {e['topic']}\nhttps://vishalviswan.pro/newton-reels/")
 
 

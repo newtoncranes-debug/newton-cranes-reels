@@ -91,6 +91,7 @@ Frames take several seconds each here (no graphics card), so give long commands 
   4. Is the part that the line is about fully in view, with nothing standing in front of it? Move or hide other parts that block it.
   5. Does the graph leave the moving part free that it describes?
   6. Is a sum readable for at least 1 s after its result, and is the picture not mid-fade or mid-cut at that moment?
+- Run `node tools/render.mjs . layout`: it looks at every text of the whole film and lists, with seconds, each one that runs into another text, stands on the crane, steel, a rope, a line or concrete, or is cut off. Fix them and run it again until it says `layout ok`. It cannot see whether a label points at the part it names, so check that yourself in the stills.
 - Check the loop: `node tools/render.mjs . stills 0 <DUR> --out stills/loop`, open both and compare them closely. Any difference in background, vehicles, text or light is a glitch: fix it.
 - Finally run `node tools/render.mjs . events`; it must succeed (it writes events.json).
 Then stop. Reply with one line per phrase saying what is on screen.

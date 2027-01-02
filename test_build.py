@@ -62,12 +62,49 @@ class Style(unittest.TestCase):
                 f.write("// new")
             return mock.Mock(returncode=0, stdout="", stderr="")
         item = {"id": "e1", "topic": "Jib Crane | Episode 30", "script": "Hi.\nBye.", "description": "d"}
-        with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b.subprocess, "run", claude):
+        with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b, "layout", return_value=[]), mock.patch.object(b.subprocess, "run", claude):
             label, folder = b.build(item)
         with open(os.path.join(style, "src", "main.js"), encoding="utf-8") as f:
             self.assertEqual(seen["scene"], f.read())
         self.assertEqual((label, os.path.basename(folder)), (30, "ep100-jib-crane-episode-30"))
         self.assertIn("Episode 30: <topic", seen["prompt"])
+
+    def test_layout_problems_are_corrected_and_the_rest_is_shown_to_the_client(self):
+        import os, tempfile
+        from unittest import mock
+        root, bad = tempfile.mkdtemp(), '1.00-2.00 s: "W" is cut off or too close to the edge'
+        b.shutil.copytree(os.path.join(b.EPS, b.STYLE), os.path.join(root, b.STYLE), ignore=b.shutil.ignore_patterns("node_modules", "out", "stills", "audio"))
+        b.shutil.copy(os.path.join(b.EPS, "PROMPT.md"), root)
+        asked = []
+
+        def claude(cmd, cwd, **kw):
+            asked.append(kw["input"])
+            with open(os.path.join(cwd, "src", "main.js"), "a", encoding="utf-8") as f:
+                f.write("// new")
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        item = {"id": "e1", "topic": "Jib Crane", "script": "Hi.\nBye.", "description": "d"}
+        for answers, rounds, left in (([[bad], []], 2, ""), ([[bad]] * 3, 3, bad)):
+            asked.clear()
+            with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b, "layout", side_effect=answers), mock.patch.object(b.subprocess, "run", claude):
+                _, folder = b.build(item)
+            self.assertEqual(len(asked), rounds)
+            self.assertIn(bad, asked[1])
+            os.makedirs(os.path.join(folder, "out"), exist_ok=True)
+            final = os.path.join(folder, "out", "final.mp4")
+            open(final, "w").close()
+            with mock.patch.object(b.requests, "post", return_value=mock.Mock(ok=True)), mock.patch.dict(os.environ, REELS_TOKEN="x"), \
+                    mock.patch.object(b, "set_status") as status, mock.patch.object(b, "notify"):
+                b.finish(item, final)
+            self.assertEqual(status.call_args.kwargs["note"].endswith(left) and bool(status.call_args.kwargs["note"]), bool(left))
+
+    def test_the_layout_check_reads_its_list(self):
+        from unittest import mock
+        line = '1.00-2.00 s: "W" is cut off or too close to the edge'
+        for code, out, want in ((0, "layout ok", []), (1, line + "\n1 layout problems", [line])):
+            with mock.patch.object(b.subprocess, "run", return_value=mock.Mock(returncode=code, stdout=out, stderr="")):
+                self.assertEqual(b.layout("."), want)
+        with mock.patch.object(b.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="", stderr="PAGE ERROR")):
+            self.assertRaises(RuntimeError, b.layout, ".")
 
     def test_a_rejected_short_keeps_its_scene_unless_the_script_changed(self):
         import json, os, tempfile
@@ -97,7 +134,7 @@ class Style(unittest.TestCase):
                 with open(os.path.join(cwd, "README.md"), "a") as f:
                     f.write("checked")
                 return mock.Mock(returncode=0, stdout="", stderr="")
-            with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b.subprocess, "run", claude):
+            with mock.patch.object(b, "EPS", root), mock.patch.object(b, "run"), mock.patch.object(b, "layout", return_value=[]), mock.patch.object(b.subprocess, "run", claude):
                 try:
                     b.build(dict(item, script=script))
                 except RuntimeError:

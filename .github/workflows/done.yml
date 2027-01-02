@@ -5,6 +5,7 @@ name: Send the preview
 on:
   push:
     branches: ["done/**"]
+  workflow_dispatch:  # started by build.yml when GitHub made the film
 
 permissions:
   contents: write

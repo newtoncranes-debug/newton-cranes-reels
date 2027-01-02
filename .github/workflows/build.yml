@@ -3,7 +3,7 @@ name: Build Newton Reel
 # Writes the scripts for the next topics on vishalviswan.pro/newton-reels, takes the first one, makes the voiceover, has Claude write the 3D scene,
 # and hands it to the office PC as branch render/<id>. render_pc.py renders it there and pushes done/<id>; done.yml then
 # puts the preview on the site for approval. (Private repository: 2,000 free minutes a month, rendering here took 370 a reel.)
-# One build at a time, up to two finished videos waiting.
+# One reel is prepared per check, up to four in stock. GitHub renders one itself (16 machines) only when the PC was off and no finished reel is left.
 on:
   schedule:
     - cron: "5 */3 * * *"    # every 3 hours from 05:35 IST (GitHub often starts a little late): picks up new topics and "Build again"; every check costs at least one free minute
@@ -21,6 +21,10 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      id: ${{ steps.prepare.outputs.id }}
+      folder: ${{ steps.prepare.outputs.folder }}
+      by: ${{ steps.prepare.outputs.by }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -76,7 +80,7 @@ jobs:
           done
 
       - name: Hand the episode to the office PC
-        if: steps.prepare.outputs.id != ''
+        if: steps.prepare.outputs.by == 'pc'
         env:
           ID: ${{ steps.prepare.outputs.id }}
           FOLDER: episodes/${{ steps.prepare.outputs.folder }}
@@ -84,8 +88,17 @@ jobs:
           git config user.name "reels-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           rm -rf "$FOLDER/tools/node_modules" "$FOLDER/stills" "$FOLDER/out"
-          git checkout -q -b "render/$ID" && git add -f "$FOLDER" && git commit -q -m "prepared: ${FOLDER#episodes/}"  # -f: the voice is ignored on main
+          git checkout -q -b "render/$ID" && git add -f "$FOLDER" && git commit -q -m "${FOLDER#episodes/}"  # -f: the voice is ignored on main
           git push -q -f origin "render/$ID"
+
+      - name: Hand the episode to GitHub's own render machines
+        if: steps.prepare.outputs.by == 'github'
+        uses: actions/upload-artifact@v4
+        with:
+          name: episode
+          include-hidden-files: true  # keeps .entry, which ties the folder to its site entry
+          path: episodes/${{ steps.prepare.outputs.folder }}/
+          retention-days: 1
 
       - name: Upload the episode folder if this step failed (for debugging)
         if: failure()
@@ -96,3 +109,57 @@ jobs:
             episodes/
             !episodes/**/node_modules/
           retention-days: 1
+
+  render:
+    needs: prepare
+    if: needs.prepare.outputs.by == 'github'
+    uses: ./.github/workflows/render.yml
+    with:
+      folder: ${{ needs.prepare.outputs.folder }}
+      source: episode
+
+  # the joined film becomes branch done/<id>, as if the office PC had made it; a push made by GitHub starts no workflow,
+  # so "Send the preview" is started by name
+  join:
+    needs: [prepare, render]
+    if: always() && needs.prepare.outputs.by == 'github'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    env:
+      ID: ${{ needs.prepare.outputs.id }}
+      FOLDER: episodes/${{ needs.prepare.outputs.folder }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode
+          path: ${{ env.FOLDER }}
+      - uses: actions/download-artifact@v4
+        if: needs.render.result == 'success'
+        with:
+          pattern: piece-*
+          path: pieces
+          merge-multiple: true
+      - name: Join and hand over
+        run: |
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "done/$ID"
+          if [ "${{ needs.render.result }}" = success ]; then
+            for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
+            pip install -q -r requirements.txt numpy scipy soundfile soxr
+            python build.py assemble "$FOLDER" pieces
+            rm -rf "$FOLDER/tools/node_modules"; git add -f "$FOLDER/out/final.mp4"
+          else
+            echo "The render on GitHub did not finish." > RENDER_ERROR.txt; git add -f RENDER_ERROR.txt
+          fi
+          git add "$FOLDER" && git add -f "$FOLDER/.entry"
+          git commit -q -m "${FOLDER#episodes/}" && git push -q -f origin "done/$ID"
+          gh workflow run done.yml --ref "done/$ID"

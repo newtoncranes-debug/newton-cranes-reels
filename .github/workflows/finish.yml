@@ -28,7 +28,7 @@ jobs:
       - name: Upload the preview, or report why the render failed
         run: |
           ID="${GITHUB_REF_NAME#done/}"
-          FOLDER=$(dirname "$(grep -lxF "$ID" episodes/*/.entry | head -1)")
+          FOLDER="episodes/$(git log -1 --format=%s)"  # the commit is named after its folder
           echo "ID=$ID" >> "$GITHUB_ENV"; echo "FOLDER=$FOLDER" >> "$GITHUB_ENV"
           if [ -f RENDER_ERROR.txt ]; then
             python build.py fail "$ID" "$(cat RENDER_ERROR.txt)"

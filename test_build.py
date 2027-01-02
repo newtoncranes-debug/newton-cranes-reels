@@ -21,11 +21,15 @@ class Pick(unittest.TestCase):
     def test_planned_entries_wait_for_their_script(self):
         self.assertEqual(b.pick([e("planned"), e("queued", id="b")], NOW)["id"], "b")
 
-    def test_builds_until_two_are_waiting(self):
+    def test_keeps_four_in_stock(self):
+        q = e("queued", id="next")
         for s in ("ready", "approved", "publishing"):
-            self.assertIsNotNone(b.pick([e(s), e("queued")], NOW), s)
-            self.assertIsNone(b.pick([e(s), e("ready"), e("queued")], NOW), s)
-        self.assertIsNone(b.pick([e("building"), e("queued")], NOW))
+            self.assertIsNotNone(b.pick([e(s)] * 3 + [q], NOW), s)
+            self.assertIsNone(b.pick([e(s)] * 4 + [q], NOW), s)
+        waits = [e("building", id="w1"), e("building", id="w2")]
+        self.assertIsNotNone(b.pick(waits + [e("ready"), q], NOW, {"w1", "w2"}))  # those on their way count too
+        self.assertIsNone(b.pick(waits + [e("ready")] * 2 + [q], NOW, {"w1", "w2"}))
+        self.assertIsNone(b.pick([e("building"), q], NOW))  # one that is not handed over is still being prepared
 
     def test_episode_label_comes_from_the_title_or_script(self):
         self.assertEqual(b.episode_label({"topic": "Jib Crane | Episode 23", "script": "Welcome to Episode 23."}), 23)
@@ -138,16 +142,39 @@ class Prune(unittest.TestCase):
 
 
 class HandOver(unittest.TestCase):
+    MORNING = datetime(2027, 1, 20, 0, 30, tzinfo=timezone.utc)  # 06:00 IST
+
     def test_a_reel_waiting_for_the_office_pc_is_not_marked_failed(self):
         from unittest import mock
-        queue = [e("building", id="waits"), e("building", id="died"), e("queued", id="next")]
-        for x in queue:
-            x["topic"] = x["id"]
-        refs = mock.Mock(stdout="abc\trefs/heads/render/waits\n")
-        with mock.patch.object(b, "site", return_value=queue), mock.patch.object(b.subprocess, "run", return_value=refs), \
-                mock.patch.object(b, "fail") as fail:
+        queue = [dict(e("building", id="waits"), topic="w"), dict(e("building", id="died"), topic="d")]
+        with mock.patch.object(b, "site", side_effect=lambda a, *k, **kw: queue if a == "bot_list" else {}), \
+                mock.patch.object(b, "handed_over", return_value={"waits": ("ep60-w", 1)}), mock.patch.object(b, "fail") as fail:
             b.prepare()
         self.assertEqual([c.args[0]["id"] for c in fail.call_args_list], ["died"])
+
+    def test_github_renders_only_when_the_stock_is_empty(self):
+        q, handed = [e("building", id="w")], {"w": ("ep60-w", 23)}
+        self.assertEqual(b.takeover(q, handed, None, self.MORNING)["id"], "w")
+        self.assertIsNone(b.takeover(q + [e("ready")], handed, None, self.MORNING))       # one is left to approve
+        self.assertIsNone(b.takeover(q, {"w": ("ep60-w", 5)}, None, self.MORNING))         # the PC had no daytime yet
+        self.assertIsNone(b.takeover(q, handed, None, self.MORNING.replace(hour=9)))
+        self.assertIsNone(b.takeover(q, handed, 1400, self.MORNING))                       # 11 days at 50 a day must stay covered
+        self.assertIsNotNone(b.takeover(q, handed, 1600, self.MORNING))
+
+    def test_a_new_folder_skips_numbers_that_wait_for_the_pc(self):
+        from unittest import mock
+        queue = [dict(e("building", id="w"), topic="w"), dict(e("queued", id="n"), topic="n")]
+        with mock.patch.object(b, "site", side_effect=lambda a, *k, **kw: queue if a == "bot_list" else {}), mock.patch.object(b, "set_status"), \
+                mock.patch.object(b, "handed_over", return_value={"w": ("ep60-w", 1)}), mock.patch.object(b, "build", return_value=(0, "ep61-n")) as build:
+            b.prepare()
+        self.assertEqual(build.call_args.args[1], [60])
+
+    def test_the_pc_leaves_a_user_alone(self):
+        from unittest import mock
+        import render_pc
+        with mock.patch.object(render_pc, "idle", return_value=False), mock.patch.object(render_pc, "git") as git:
+            render_pc.main()
+        git.assert_not_called()
 
     def test_the_pc_takes_only_what_is_not_rendered(self):
         from unittest import mock

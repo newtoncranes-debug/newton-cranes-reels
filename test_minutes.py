@@ -25,3 +25,9 @@ class Minutes(unittest.TestCase):
 
     def test_public_is_free(self):
         self.assertEqual(m.report(False, [], {}, NOW)["private"], False)
+
+    def test_a_render_on_github_counts_every_machine(self):
+        big = r("2027-01-06T00:00:00Z", "2027-01-06T01:10:00Z")
+        jobs = [{"conclusion": "success", "started_at": "2027-01-06T00:10:00Z", "completed_at": "2027-01-06T01:00:00Z"}] * 16 + [{"conclusion": "skipped", "started_at": "2027-01-06T00:10:00Z", "completed_at": "2027-01-06T00:10:00Z"}]
+        used, one = m.count([big], NOW.replace(day=1), NOW, lambda _: jobs)
+        self.assertEqual((used, one), (800, m.BUILD))

@@ -18,23 +18,26 @@ def t(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def count(runs, since, now):
-    """(minutes used, minutes of one built reel) from the workflow runs that started at or after `since`."""
+def count(runs, since, now, jobs=lambda r: []):
+    """(minutes used, minutes of one built reel) from the workflow runs that started at or after `since`.
+    jobs(run) gives the jobs of a long build: when GitHub renders, its machines run side by side and each one is billed."""
     mins = []
     for r in runs:
         if t(r["run_started_at"]) >= since:
             end = t(r["updated_at"]) if r["status"] == "completed" else now
-            mins.append((r["name"], max(1, math.ceil((end - t(r["run_started_at"])).total_seconds() / 60))))
-    built = [m for name, m in mins if name == "Build Newton Reel" and m >= 10]
+            m = max(1, math.ceil((end - t(r["run_started_at"])).total_seconds() / 60))
+            side = [j for j in jobs(r) if j.get("started_at") and j["conclusion"] != "skipped"] if r["name"] == "Build Newton Reel" and m >= 10 else []
+            mins.append((r["name"], sum(max(1, math.ceil(((t(j["completed_at"]) if j["completed_at"] else now) - t(j["started_at"])).total_seconds() / 60)) for j in side) or m))
+    built = [m for name, m in mins if name == "Build Newton Reel" and 10 <= m < 120]  # without the rare renders on GitHub
     return sum(m for _, m in mins), round(sum(built) / len(built)) + 3 if built else BUILD
 
 
-def report(private, runs, last, now):
+def report(private, runs, last, now, jobs=lambda r: []):
     month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     if not private:
         return {"private": False, "since": "", "updated": now.isoformat()}
     since = max(month, t(last["since"]) if last.get("since") else t(last["updated"]) if last.get("updated") else now)
-    used, one = count(runs, since, now)
+    used, one = count(runs, since, now, jobs)
     left = max(0, LIMIT - used)
     return {"private": True, "since": since.isoformat(), "updated": now.isoformat(), "used": used, "left": left, "limit": LIMIT, "builds": left // one}
 
@@ -49,7 +52,7 @@ def main():
         runs += got
         if len(got) < 100:
             break
-    data = report(private, runs, site("bot_minutes") or {}, now)
+    data = report(private, runs, site("bot_minutes") or {}, now, lambda r: http("GET", r["jobs_url"], headers=head, params={"per_page": 100})["jobs"])
     site("bot_minutes", "POST", json=data)
     print(f"::notice::GitHub minutes: {data['used']} used, {data['left']} left" if private else "::notice::GitHub minutes: free, the repository is public")
 

@@ -1,7 +1,7 @@
 """Renders the daily reels on the office PC, because GitHub's free minutes for a private repository are not enough.
 
-GitHub prepares a reel (voice and scene) and pushes it as branch render/<entry id>. This script, started every few
-minutes by Windows Task Scheduler from its own copy of the repository, renders it, mixes the sound and pushes the
+GitHub prepares a reel (voice and scene) and pushes it as branch render/<entry id>. This script, started every 10
+minutes by Windows Task Scheduler from its own copy of the repository, renders it when nobody is using the PC, mixes the sound and pushes the
 finished film as branch done/<entry id>. That push starts done.yml, which uploads the preview to the site.
 No site password is needed here: only the git login of this PC. Log: render_pc.log next to this file.
 """
@@ -15,11 +15,25 @@ import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CHROMES = (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe")
+IDLE = 10 * 60  # seconds without mouse or keyboard before a render may start; a started one is finished
 LIMIT = 95 * 2 ** 20  # GitHub refuses files over 100 MB
 
 
 def git(*a):
     return subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, text=True, errors="replace").stdout.strip()
+
+
+def idle():
+    """True when nobody uses the PC: no input for a while, and no full-screen film, game or presentation."""
+    if os.name != "nt":
+        return True
+    class Last(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint), ("time", ctypes.c_uint)]
+    last, state = Last(ctypes.sizeof(Last)), ctypes.c_int()
+    ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last))
+    away = (ctypes.windll.kernel32.GetTickCount() - last.time) % 2 ** 32 / 1000  # both counters start again after 49 days
+    ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+    return away >= IDLE and state.value not in (2, 3, 4)
 
 
 def waiting():
@@ -56,18 +70,19 @@ def render(folder):
 
 
 def one(id):
-    from build import entry_id, episodes
     print(time.strftime("%F %T"), "rendering", id, flush=True)
     git("checkout", "-q", "-f", "--detach", f"origin/render/{id}")
     try:
-        final = render(next(f for f in episodes().values() if entry_id(f) == id))
+        final = render(os.path.join(ROOT, "episodes", git("log", "-1", "--format=%s")))  # the commit is named after its folder
         git("add", "-f", os.path.relpath(final, ROOT))
     except Exception as e:  # the client sees the reason on the page and can tap Build again
         print("failed:", e, flush=True)
         with open(os.path.join(ROOT, "RENDER_ERROR.txt"), "w", encoding="utf-8") as f:
             f.write(f"Rendering on the office PC failed: {e}"[:400])
         git("add", "-f", "RENDER_ERROR.txt")
-    git("-c", "user.name=reels-bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", f"rendered {id}")
+    git("-c", "user.name=reels-bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", git("log", "-1", "--format=%s"))
+    if not git("ls-remote", "--heads", "origin", f"render/{id}"):
+        return print("GitHub took this one over meanwhile:", id, flush=True)
     git("push", "-q", "-f", "origin", f"HEAD:refs/heads/done/{id}")
     print(time.strftime("%F %T"), "handed over", id, flush=True)
 
@@ -78,12 +93,17 @@ def main():
         lock.bind(("127.0.0.1", 47613))  # one render at a time; freed by Windows if the script dies
     except OSError:
         return
+    if not idle():  # before anything else, so a PC in use is not touched, not even its network
+        return
     git("fetch", "-q", "--prune", "origin")
     ids = waiting()
     if os.name == "nt" and ids:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # no sleep while rendering
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)  # below normal, also for everything it starts: other programs go first
         os.environ.setdefault("CHROME", next((c for c in CHROMES if os.path.exists(c)), ""))
-    for id in ids:
+    for n, id in enumerate(ids):
+        if n and not idle():  # somebody is back: the rest waits
+            break
         one(id)
     git("checkout", "-q", "-f", "-B", "main", "origin/main")  # also brings in a newer version of this script
     git("clean", "-fdxq", "-e", "render_pc.log", "-e", ".render-pc")

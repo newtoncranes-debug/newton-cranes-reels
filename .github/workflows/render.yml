@@ -17,7 +17,7 @@ on:
 jobs:
   piece:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180  # the white-town film takes about 2.3 times as long per frame as the older ones
     strategy:
       fail-fast: false  # one flaky machine should not stop the other pieces
       matrix:

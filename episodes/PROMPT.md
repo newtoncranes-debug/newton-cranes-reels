@@ -50,6 +50,7 @@ Use the helpers in main.js: leader() for part names, dim() for dimensions with e
 - Assumptions in small text under the picture (ideal, no friction, what is ignored).
 - Font JetBrains Mono, about 36 px for sums, never under 25 px. Text stays clear of ropes, steelwork, captions and the edges: move the picture aside with the last number of a camera key instead of writing over the crane.
 - Every number comes from the script, from the client's steps, or from a sum shown on screen. Check each sum by calculating it, with the same rounding in every line. Never show a standard value without a source.
+- Calculations stay general: textbook formulas and example values only. Never put Newton Crane Industries internal data (its designs, sizes, load ratings or costs) on screen, in FACTS.md or in README.md: the repository is public.
 
 ## Accuracy and realism (approved 2 Jan 2027; the client rejects films that get this wrong)
 - Loads are things this type of crane really lifts, at true size. Before modelling one, work out its weight from its size (concrete 2.4 t per cubic metre, steel 7.85) and ask whether this crane would lift it at that reach. A 7 m concrete floor piece of about 40 t was rejected; two floor planks (5 t), a bundle of 5.6 m bars (2 t) and a pack of formwork boards (1 t) were approved. Write sizes and weights in FACTS.md, never on screen unless the script gives them.

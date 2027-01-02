@@ -223,6 +223,22 @@ class HandOver(unittest.TestCase):
                 self.assertNotIn(b"secret", f.read())
             self.assertEqual(k.load()["REELS_TOKEN"], "secret-REELS_TOKEN")
 
+    @unittest.skipUnless(__import__("os").name == "nt", "Windows encryption")
+    def test_the_key_window_reads_what_was_copied_and_goes_on_after_a_stop(self):
+        import os, tempfile
+        from unittest import mock
+        import keys_pc as k
+        d, site, voice, claude = tempfile.mkdtemp(), "ab" * 32, "AIza" + "x" * 35, "sk-ant-oat01-" + "y" * 60
+
+        def window(copied, typed):
+            with mock.patch.multiple(k, HOME=d, CLAUDE_HOME=d, FILE=os.path.join(d, "keys.dat"), clipboard=mock.Mock(side_effect=copied), forget=mock.Mock(),
+                                     works=mock.Mock(return_value=None)), mock.patch.object(k.subprocess, "run"), mock.patch("builtins.input", side_effect=typed):
+                return k.ask(), k.load()
+        self.assertEqual(window(["something else", f" {site}\n"], ["", "", "x"]), (False, {}))  # a wrong copy is noticed; stopped at the second key
+        done, keys = window([voice, claude[:40] + "\r\n" + claude[40:]], ["", "", ""])          # goes on there; Claude's key copied over two lines
+        self.assertTrue(done)
+        self.assertEqual(keys, dict(zip(k.NAMES, (site, voice, claude))))
+
     def test_a_crashed_piece_is_rendered_again(self):
         import json, os, tempfile
         from unittest import mock

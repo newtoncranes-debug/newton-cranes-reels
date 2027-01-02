@@ -7,6 +7,8 @@ name: Build Newton Reel
 on:
   schedule:
     - cron: "5 */3 * * *"    # every 3 hours from 05:35 IST (GitHub often starts a little late): picks up new topics and "Build again"; every check costs at least one free minute
+  push:
+    branches: [build-now]    # "Render now" on the page while no reel was prepared (pushed by render_pc.py)
   workflow_dispatch:
 
 concurrency:

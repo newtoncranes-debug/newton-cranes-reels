@@ -1,26 +1,52 @@
 """Renders the daily reels on the office PC, because GitHub's free minutes for a private repository are not enough.
 
-GitHub prepares a reel (voice and scene) and pushes it as branch render/<entry id>. This script, started every 10
-minutes by Windows Task Scheduler from its own copy of the repository, renders it when nobody is using the PC, mixes the sound and pushes the
+GitHub prepares a reel (voice and scene) and pushes it as branch render/<entry id>. This script, started every
+minute by Windows Task Scheduler from its own copy of the repository, renders it when nobody is using the PC, or
+right away after "Render now" on the Newton Reels page, mixes the sound and pushes the
 finished film as branch done/<entry id>. That push starts done.yml, which uploads the preview to the site.
 No site password is needed here: only the git login of this PC. Log: render_pc.log next to this file.
 """
 import ctypes
+import json
 import os
 import shutil
 import socket
 import subprocess
 import sys
 import time
+import urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CHROMES = (r"C:\Program Files\Google\Chrome\Application\chrome.exe", r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe")
+PAGE = "https://vishalviswan.pro/newton-reels/api.php?a=pc&doing="
+ASKED = 3 * 3600  # seconds a press of "Render now" counts, long enough for GitHub to prepare a reel first
 IDLE = 10 * 60  # seconds without mouse or keyboard before a render may start; a started one is finished
 LIMIT = 95 * 2 ** 20  # GitHub refuses files over 100 MB
 
 
 def git(*a):
     return subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, text=True, errors="replace").stdout.strip()
+
+
+def page(doing="waiting"):
+    """Tells the page what this PC does; returns when "Render now" was last pressed (0: never, or the page is down)."""
+    try:
+        with urllib.request.urlopen(PAGE + doing, timeout=10) as r:
+            return int(json.load(r)["pressed"])
+    except (OSError, ValueError, KeyError):
+        return 0
+
+
+def prepare_one(pressed):
+    """Asks GitHub to prepare the next reel now instead of at its next check, once per press: a new commit on branch build-now starts build.yml."""
+    mark = os.path.join(ROOT, ".render-now")
+    if os.path.exists(mark) and open(mark).read() == str(pressed):
+        return
+    new = git("-c", "user.name=reels-bot", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", f"Render now, pressed {pressed}")
+    git("push", "-q", "-f", "origin", f"{new}:refs/heads/build-now")
+    with open(mark, "w") as f:
+        f.write(str(pressed))
+    print(time.strftime("%F %T"), "asked GitHub to prepare the next reel", flush=True)
 
 
 def idle():
@@ -93,7 +119,9 @@ def main():
         lock.bind(("127.0.0.1", 47613))  # one render at a time; freed by Windows if the script dies
     except OSError:
         return
-    if not idle():  # before anything else, so a PC in use is not touched, not even its network
+    pressed = page()
+    asked = time.time() - pressed < ASKED
+    if not asked and (time.localtime().tm_min % 10 or not idle()):  # unasked: every 10 minutes, and never while the PC is in use
         return
     git("fetch", "-q", "--prune", "origin")
     ids = waiting()
@@ -101,12 +129,16 @@ def main():
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # no sleep while rendering
         ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)  # below normal, also for everything it starts: other programs go first
         os.environ.setdefault("CHROME", next((c for c in CHROMES if os.path.exists(c)), ""))
+    if asked and not ids:
+        prepare_one(pressed)
     for n, id in enumerate(ids):
-        if n and not idle():  # somebody is back: the rest waits
+        if n and not asked and not idle():  # somebody is back: the rest waits
             break
+        page("rendering")
         one(id)
+        page()
     git("checkout", "-q", "-f", "-B", "main", "origin/main")  # also brings in a newer version of this script
-    git("clean", "-fdxq", "-e", "render_pc.log", "-e", ".render-pc")
+    git("clean", "-fdxq", "-e", "render_pc.log", "-e", ".render-pc", "-e", ".render-now")
 
 
 if __name__ == "__main__":

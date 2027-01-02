@@ -169,12 +169,24 @@ class HandOver(unittest.TestCase):
             b.prepare()
         self.assertEqual(build.call_args.args[1], [60])
 
-    def test_the_pc_leaves_a_user_alone(self):
+    def pc(self, pressed_ago, idle, ids):
+        """What the PC does: the entries it renders and whether it asks GitHub to prepare one."""
+        import time
         from unittest import mock
-        import render_pc
-        with mock.patch.object(render_pc, "idle", return_value=False), mock.patch.object(render_pc, "git") as git:
-            render_pc.main()
-        git.assert_not_called()
+        import render_pc as r
+        ten = time.struct_time((2027, 1, 2, 12, 10, 0, 5, 2, 0))
+        with mock.patch.object(r, "page", return_value=int(time.time() - pressed_ago) if pressed_ago is not None else 0), mock.patch.object(r, "idle", return_value=idle), \
+                mock.patch.object(r, "git") as git, mock.patch.object(r, "waiting", return_value=ids), mock.patch.object(r, "one") as one, \
+                mock.patch.object(r, "prepare_one") as ask, mock.patch.object(r.time, "localtime", return_value=ten), mock.patch.object(r.os, "name", "test"):
+            r.main()
+        return [c.args[0] for c in one.call_args_list], ask.called, git.called
+
+    def test_the_pc_leaves_a_user_alone_until_asked(self):
+        self.assertEqual(self.pc(None, False, ["a"]), ([], False, False))
+        self.assertEqual(self.pc(None, True, ["a", "b"]), (["a", "b"], False, True))
+        self.assertEqual(self.pc(60, False, ["a", "b"]), (["a", "b"], False, True))    # pressed: also while the PC is in use
+        self.assertEqual(self.pc(60, False, []), ([], True, True))                     # nothing prepared: GitHub is asked
+        self.assertEqual(self.pc(4 * 3600, False, ["a"]), ([], False, False))          # an old press no longer counts
 
     def test_the_pc_takes_only_what_is_not_rendered(self):
         from unittest import mock

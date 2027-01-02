@@ -377,6 +377,11 @@ class NewtonReels(unittest.TestCase):
         self.assertEqual(state["videos"]["site:e1"]["youtube_id"], "Y")
         self.assertNotIn("youtube_id", state["videos"]["site:e2"])
 
+    def test_an_approval_taken_back_leaves_the_queue_unless_already_on_youtube(self):
+        state = {"videos": {"site:e1": {"status": "queued"}, "site:e2": {"status": "queued", "youtube_id": "Y"}}}
+        p.sync_site(state, CFG, [self.entry("ready"), self.entry("ready", "e2")])
+        self.assertEqual(list(state["videos"]), ["site:e2"])
+
     def test_done_moves_drive_files_but_not_site_items(self):
         drive, calls = FakeDrive(), []
         old, p.site_status = p.site_status, lambda item, s, **kw: calls.append((s, kw["youtube_url"]))

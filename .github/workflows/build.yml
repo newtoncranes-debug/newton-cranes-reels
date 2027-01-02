@@ -1,8 +1,8 @@
 name: Build Newton Reel
 
-# Takes the next topic from vishalviswan.pro/newton-reels, makes the voiceover, has Claude write the 3D scene,
+# Writes the scripts for the next topics on vishalviswan.pro/newton-reels, takes the first one, makes the voiceover, has Claude write the 3D scene,
 # renders at 60 fps in 16 parallel pieces, joins them and puts the preview on the site for approval.
-# One video in the pipeline at a time.
+# One build at a time, up to two finished videos waiting.
 on:
   schedule:
     - cron: "*/30 * * * *"   # every 30 min: picks up new topics and "Build again" without anyone opening GitHub;
@@ -39,6 +39,15 @@ jobs:
 
       - name: Self-test
         run: python -m unittest -q -b
+
+      - name: Write the next scripts
+        continue-on-error: true  # a writing problem must not stop the build of what is already written
+        env:
+          REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python write.py
 
       - name: Voiceover and scene
         id: prepare

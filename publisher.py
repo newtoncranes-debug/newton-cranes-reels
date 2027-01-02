@@ -424,6 +424,9 @@ def sync_site(state, cfg, entries):
             site_status(old, "rejected", note="Held: approved by mistake. It was not posted.")
             old["status"] = "failed"  # so a later approval starts over
             continue
+        if old and old["status"] == "queued" and not old.get("youtube_id") and e["status"] in ("planned", "queued", "ready", "rejected"):
+            del items[key]  # the approval was taken back on the page before it was posted
+            continue
         if e["status"] != "approved" or (old and old["status"] != "failed"):
             continue  # a failed one that was rebuilt and approved again starts over
         items[key] = {"name": e["topic"], "created": e["updated"], "status": "queued", "attempts": 0,

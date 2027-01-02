@@ -19,7 +19,8 @@ from publisher import SITE, ApiError, notify, site
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 EPS = os.path.join(ROOT, "episodes")
-BUSY = ("building", "ready", "approved", "publishing")  # one video in the pipeline at a time
+MADE = ("ready", "approved", "publishing")  # finished videos waiting for the client or for their posting slot
+AHEAD = 2  # so there is always a next one to approve
 STYLE = "ep50-what-does-a-crane-sheave-do"  # the look the client approved (2 Jan 2027): every Short starts from this folder
 CARD_EP = ("a second two-colour headline 'Episode {}: <topic in 2-4 words>' while the 'Welcome to Episode …' line is spoken, "
            "then it leaves too (as in ../ep26-why-dont-steel-wheels-slip-on-steel-rails)")
@@ -67,10 +68,10 @@ def episode_label(e):
 
 
 def pick(queue, now):
-    """The entry to build, or None. While one is in the pipeline the rest wait."""
-    if any(e["status"] in BUSY for e in queue):
+    """The entry to build, or None: the first queued one in the site's list, which the client can reorder."""
+    if any(e["status"] == "building" for e in queue) or sum(e["status"] in MADE for e in queue) >= AHEAD:
         return None
-    return next((e for e in sorted(queue, key=lambda e: e.get("created", "")) if e["status"] == "queued"), None)  # oldest first
+    return next((e for e in queue if e["status"] == "queued"), None)
 
 
 def run(cmd, cwd, **kw):

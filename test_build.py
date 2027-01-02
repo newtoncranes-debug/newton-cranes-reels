@@ -14,13 +14,18 @@ class Pick(unittest.TestCase):
     def test_first_queued(self):
         self.assertEqual(b.pick([e("published"), e("queued", id="a"), e("queued", id="b")], NOW)["id"], "a")
 
-    def test_oldest_queued_first_whatever_the_list_order(self):
-        q = [dict(e("queued", id="ep18"), created="2026-12-20 04:47"), dict(e("queued", id="ep17"), created="2026-12-20 04:45")]
-        self.assertEqual(b.pick(q, NOW)["id"], "ep17")
+    def test_the_list_order_decides_not_the_age(self):
+        q = [dict(e("queued", id="moved-up"), created="2026-12-20 04:47"), dict(e("queued", id="older"), created="2026-12-20 04:45")]
+        self.assertEqual(b.pick(q, NOW)["id"], "moved-up")
 
-    def test_waits_while_one_is_in_the_pipeline(self):
-        for s in ("ready", "approved", "publishing", "building"):
-            self.assertIsNone(b.pick([e(s), e("queued")], NOW), s)
+    def test_planned_entries_wait_for_their_script(self):
+        self.assertEqual(b.pick([e("planned"), e("queued", id="b")], NOW)["id"], "b")
+
+    def test_builds_until_two_are_waiting(self):
+        for s in ("ready", "approved", "publishing"):
+            self.assertIsNotNone(b.pick([e(s), e("queued")], NOW), s)
+            self.assertIsNone(b.pick([e(s), e("ready"), e("queued")], NOW), s)
+        self.assertIsNone(b.pick([e("building"), e("queued")], NOW))
 
     def test_episode_label_comes_from_the_title_or_script(self):
         self.assertEqual(b.episode_label({"topic": "Jib Crane | Episode 23", "script": "Welcome to Episode 23."}), 23)

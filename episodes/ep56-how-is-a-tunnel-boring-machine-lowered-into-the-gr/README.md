@@ -9,3 +9,5 @@
 Then join as in ../../build.py, with the sound raised by `volume` to -14 LUFS plus `alimiter=limit=0.8:attack=3:release=60:level=false`.
 
 Check stills (seconds): 0, 4.2, 8.1, 10.8, 14, 16.2, 19.6, 21.8, 25.8, 29.5, 33.1, 35.9, 40.6, 44.76. Loop check: stills 0 and 44.76 must be identical.
+
+Version 2 (layout corrected by hand, 2 Jan 2027; scene, sums and voice unchanged): headline and brand lines over plain sky with the whole crane below them; the shields wait further away so the cutter head is fully in view; labels, sums, counters and the graph stand on sky, ground or soil; workers stand outside the rails.

@@ -347,8 +347,8 @@ const RING = .372, RUN = Math.hypot(.6, 2.36), YA = 3.10, TAN60 = Math.tan(Math.
 const steelH = weather(paint('#56606b'), { dirt: '#2b2620', rust: '#7b4a2a', amt: .5, rusty: .55, streak: .5, scale: .9 }), steelP = weather(paint('#6a747e'), { dirt: '#2b2620', rust: '#7b4a2a', amt: .45, rusty: .45, streak: .5, scale: .9 });
 const PC = [
   { nm: 'cutter head', R: 3.3, len: 1.6, lx: .6, az: 2.36, rest: [-18, 3.75], fin: [-9.5, YAX] },
-  { nm: 'front shield', R: 3.25, len: 4.0, lx: 1.3, az: 2.06, rest: [-27, 3.70], fin: [-6.7, YAX] },
-  { nm: 'tail shield', R: 3.2, len: 4.4, lx: 1.4, az: 1.99, rest: [-36, 3.65], fin: [-2.5, YAX] },
+  { nm: 'front shield', R: 3.25, len: 4.0, lx: 1.3, az: 2.06, rest: [-43, 3.70], fin: [-6.7, YAX] },
+  { nm: 'tail shield', R: 3.2, len: 4.4, lx: 1.4, az: 1.99, rest: [-50, 3.65], fin: [-2.5, YAX] },
 ];
 const ringX = (p, m, rin, rout, x0, x1, seg = 72) => { const o = add(p, new THREE.LatheGeometry([[rout, x0], [rout, x1], [rin, x1], [rin, x0], [rout, x0]].map(a => new THREE.Vector2(a[0], a[1])), seg), m); o.rotation.z = -Math.PI / 2; return o; };   // ring around the x axis
 function lug(p, x, sz, R, az) {                                      // lifting lug welded to the shell, shackle through its eye; the sling eye hangs on the shackle at radius r
@@ -437,7 +437,7 @@ function worker(x, z) {
 }
 
 // ---------- people on the site: none under a load or in its path ----------
-for (const [x, z, r] of [[-6, -7.6, .15], [4.5, -7.8, -.2], [-22, -10.6, .2]]) { const m = worker(0, 0); m.position.set(x, 0, z); m.rotation.y = r; box(m, .16, .1, .07, M.orange, .3, 1.0, .2); bake(m); }
+for (const [x, z, r] of [[-6, -11.5, .15], [4.5, -11.8, -.2], [-22, -12, .2]]) { const m = worker(0, 0); m.position.set(x, 0, z); m.rotation.y = r; box(m, .16, .1, .07, M.orange, .3, 1.0, .2); bake(m); }
 const bokeh = new BokehPass(scene, camera, { focus: 30, aperture: .0002, maxblur: .0075 }); composer.insertPass(bokeh, composer.passes.length - 1); bokeh.setSize(W * SS, H * SS);
 
 // ---------- times. Hits are on the half-second grid of the 120 beats per minute score (a few on the quarter beat while like parts go in faster) ----------
@@ -486,10 +486,11 @@ function slingEnd(t, st, i, B, A, H) {
 }
 // ---------- camera: azimuth, elevation (degrees), distance, target, field of view, pixels the picture moves left ----------
 const K_ = (az, el, d, x, y, z, f, sx = 0) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [x + d * Math.cos(e) * Math.cos(a), y + d * Math.sin(e), z + d * Math.cos(e) * Math.sin(a), x, y, z, f, sx]; };
-const CT = track([[-4.8, K_(94, 6, 57, -3, -1, 0, 30)], [0, K_(94, 6, 56, -3.5, -1.5, 0, 30)], [5.5, K_(96, 5.5, 46, -7, -6, 0, 30)], [CUT0, K_(97, 5, 40, -8, -8.5, 0, 30)]]);
-const CS0 = track([[CUT0 - .1, K_(92, 7, 58, -3, -3, 0, 30)], [10.6, K_(92, 7, 56, -3, -2.5, 0, 30)], [13.3, K_(92, 8, 52, -6, 3, 0, 30)], [14.5, K_(140, 8, 32, -18, 5.5, 0, 30)], [16, K_(158, 8, 22.5, -18, 3.4, 0, 30)], [25, K_(158, 8, 21.5, -18, 3.6, 0, 30)], [28.9, K_(158, 8, 22, -18, 4.2, 0, 30)], [29.6, K_(150, 8, 27, -16, 5.2, 0, 30)], [30.4, K_(115, 7, 31, -10.5, 3.5, 0, 30)], [31.4, K_(98, 5, 30, -9.5, -4, 0, 30)], [32.5, K_(94, 4, 26, -9.5, -10.5, 0, 30)], [CUT1, K_(94, 4, 26, -9.5, -11.5, 0, 30)]]);
-const CS1 = track([[CUT1 - .1, K_(93, 4, 24, -5.5, -12.5, 0, 30)], [34, K_(93, 4, 24, -5.5, -12.5, 0, 30)], [CUT2, K_(93, 4, 22, -5.5, -13, 0, 30)]]);
-const CS2 = track([[CUT2 - .1, K_(92, 8, 52, -4, -3, 0, 30)], [38.6, K_(92, 8, 56, -4, -2, 0, 30)], [CUT3, K_(92, 8, 58, -3.5, -1.5, 0, 30)]]);
+// the opening and the last shots keep y 230 to 490 free for the headline: the whole crane stands below it
+const CT = track([[-4.8, K_(94, 6, 57, -3, 3.9, 0, 40)], [0, K_(94, 6, 56, -3.5, 3.8, 0, 40)], [3.85, K_(94, 6, 55, -3.9, 3.6, 0, 40)], [5.5, K_(96, 5.5, 46, -7, -6, 0, 30)], [CUT0, K_(97, 5, 40, -8, -8.5, 0, 30)]]);
+const CS0 = track([[CUT0 - .1, K_(92, 7, 58, -3, -2, 0, 36, -100)], [10.6, K_(92, 7, 56, -3, -1, 0, 36, -100)], [13.3, K_(92, 8, 52, -2.5, 4, 0, 40, -60)], [14.5, K_(140, 8, 32, -18, 5.5, 0, 30)], [16, K_(158, 8, 22.5, -18, 3.4, 0, 30)], [25, K_(158, 8, 21.8, -18, 3.5, 0, 30)], [28.9, K_(158, 8, 22.3, -18, 4.0, 0, 30)], [29.6, K_(150, 8, 27, -16, 5.2, 0, 30)], [30.4, K_(112, 7, 34, -10.5, 1, 0, 33, -160)], [31.2, K_(98, 5, 32, -9.5, -6, 0, 32, -250)], [32.5, K_(94, 4, 28, -9.5, -11, 0, 32, -250)], [CUT1, K_(94, 4, 28, -9.5, -11.8, 0, 32, -250)]]);
+const CS1 = track([[CUT1 - .1, K_(94, 4, 28, -9.5, -12.2, 0, 36, -130)], [34, K_(94, 4, 28, -9.5, -12.2, 0, 36, -130)], [CUT2, K_(94, 4, 27, -9.5, -12.6, 0, 36, -130)]]);
+const CS2 = track([[CUT2 - .1, K_(92, 8, 52, -3.5, 2.6, 0, 40, -150)], [38.6, K_(92, 8, 55, -3.5, 3.2, 0, 40, -150)], [CUT3, K_(92, 8, 56, -3.5, 3.6, 0, 40, -150)]]);
 const cam = (t, st) => st.tea ? CT(st.s) : t < CUT1 ? CS0(t) : t < CUT2 ? CS1(t) : CS2(t);
 const HITS = [[LIFT, .45], [LAND[0], .6], [LAND[1], .6], [LAND[2], .6], ...SLING.map(q => [q, .2]), ...[...BOLT1, ...BOLT2].map(q => [q, .22])], THITS = [[7.0, .6]];
 let S = {};
@@ -575,34 +576,36 @@ const pxm = v => Math.abs(px(v.clone().add(V(0, 1, 0)))[1] - px(v)[1]);         
 const scaleBar = (L, label, x, y, a) => alpha(a, () => { line([[x, y], [x + L, y]], LN, 2.6); for (const u of [x, x + L]) line([[u, y - 9], [u, y + 9]], LN, 2.2); txt(label, x + L + 14, y, 25); });
 const depthOf = tt => PC[0].R - stateAt(tt).poses[0].y;                                  // depth of the lowest point of the cutter head below ground
 const graph = (t0, t1, t, a) => alpha(a, () => {
-  const X0 = 640, X1 = 1000, Y0 = 350, Y1 = 610, d0 = -2, d1 = 20, yy = d => Y0 + (d - d0) / (d1 - d0) * (Y1 - Y0);
-  g.fillStyle = 'rgba(247,249,252,.84)'; g.fillRect(X0 - 150, Y0 - 88, X1 - X0 + 200, Y1 - Y0 + 140);
+  const X0 = 120, X1 = 410, Y0 = 1040, Y1 = 1330, d0 = -2, d1 = 20, yy = d => Y0 + (d - d0) / (d1 - d0) * (Y1 - Y0);
+  g.fillStyle = 'rgba(247,249,252,.84)'; g.fillRect(X0 - 80, Y0 - 108, X1 - X0 + 130, Y1 - Y0 + 140);
   for (const d of [0, 5, 10, 15, 20]) { line([[X0, yy(d)], [X1, yy(d)]], 'rgba(20,38,74,.2)', 1.5, d ? null : [9, 6]); txt(String(d), X0 - 14, yy(d), 25, LN, 500, 'right'); }
   line([[X0, Y0 - 16], [X0, Y1 + 6]]); line([[X0, yy(0)], [X1 + 14, yy(0)]], LN, 2); tip([X1 + 20, yy(0)], 0, 15); tip([X0, Y1 + 12], Math.PI / 2, 15);
-  txt('depth d (m)', X0 - 140, Y0 - 56, 26, LN, 600); txt('time', X1 - 40, yy(0) - 24, 25, LN, 500, 'center');
+  txt('depth d (m)', X0 - 66, Y0 - 76, 26, LN, 600); txt('time', X1 - 30, yy(0) - 22, 24, LN, 500, 'center');
   const e = Math.min(t, t1), pts = []; for (let i = 0; i <= 60; i++) { const tt = lerp(t0, e, i / 60); pts.push([X0 + (tt - t0) / (t1 - t0) * (X1 - X0), yy(clamp(depthOf(tt), d0, d1))]); }
   line(pts, FC, 4); const p = pts.at(-1); g.beginPath(); g.arc(p[0], p[1], 8, 0, TAU); g.fillStyle = FC; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke();
-  txt('d = ' + Math.max(0, depthOf(t)).toFixed(1) + ' m', X1 - 70, Y0 - 56, 30, FC, 800, 'center'); });
-const TITLE = T(1) - .1;
+  txt('d = ' + Math.max(0, depthOf(t)).toFixed(1) + ' m', X1 + 40, Y0 - 76, 30, FC, 800, 'right'); });
+// a label whose text ends (left of its part) or starts (right of it) at a fixed place, so it stays on plain sky, ground or soil
+const to = (s, v, x, y, a, size = 32) => { const q = px(v); leader(s, v, x - q[0], y - q[1], a, size); };
+const TITLE = T(1) - .3;
 window.DUR = DUR;
 window.render = t => {
   t = clamp(t, 0, DUR); const w = (a, b, f = .3) => env(t, a, b, f, .25), grow = (q, d = .5) => eo(seg(t, q - d, q)); draw(t); g.clearRect(0, 0, W, H);
   const { tea, s, gx, ring, A, cg } = S, hd = cg[0], fx = hd.x - 1.3, LM = 90;
   // opening: the launch cradle at the bottom of the shaft, where the head settles
-  if (tea) leader('launch cradle', V(-3.7, -17.05, 2.22), -150, -170, env(s, 5.3, 7.5, .3, .25));
+  if (tea) to('launch cradle', V(-9.5, -17.05, 2.22), 300, 1250, env(s, 5.7, 7.5, .3, .25));
   if (!tea) {
     // 2: the shaft is dug; the cradle appears
-    leader('shaft', V(-8, -6, -SZ + .05), 190, -95, w(8.6, 10.7)); leader('launch cradle', V(-3.7, -17.05, 2.22), -150, -170, w(9.95, 10.75));
+    to('shaft', V(-11.9, -8, 0), 330, 1010, w(8.4, 10.5)); to('launch cradle', V(-9.5, -17.05, 2.22), 330, 1260, w(9.5, 10.6));
     // 3: the gantry crane
-    leader('gantry crane', V(gx + 2.5, LT + .7, SP + .76), -150, -190, w(11.4, 13.5));
+    to('gantry crane', V(gx - 5.5, LT + .7, SP + .76), 330, 430, w(12.3, 13.7));
     // 4, 5: the cutter head, its size, its weight. Vectors: 1 m per 300 kN
     { const a = w(15.0, 19.7), wa = w(16.9, 19.6), v0 = V(fx, hd.y, 0), v1 = v0.clone().add(V(0, -981 / 300, 0)), pm = pxm(v0);
-      leader('cutter head', V(hd.x - 1.3, hd.y + 1.7, .9), -40, -330, w(14.3, 15.95));
-      dim('Ø 6.6 m', V(fx, hd.y, -3.3), V(fx, hd.y, 3.3), 0, a, 34);
-      alpha(wa, () => { vec(v0, v1, grow(17.75), LN, 6); const p = px(v1); txt('W', p[0] + 28, p[1] - 22, 36, LN, 800); }); scaleBar(pm * 1, '300 kN', LM, 1158, wa);
+      to('cutter head', V(hd.x - .8, hd.y + 2.3, 2.3), 780, 470, w(15.2, 17));
+      dim('', V(fx, hd.y - 3.3, 0), V(fx, hd.y + 3.3, 0), 320, a); alpha(a, () => txt('Ø 6.6 m', px(v0)[0] + 338, 700, 34));
+      alpha(wa, () => { vec(v0, v1, grow(17.75), LN, 6); }); to('W', v0.clone().add(V(0, -2.2, 0)), 800, 1215, w(17.9, 19.6), 38); scaleBar(pm * 1, '300 kN', LM, 1180, wa);
       calc(['W = m · g', '  = 100,000 kg × 9.81 m/s²', '  = 981 kN (100 t)'], WS, t, LM, 1222, null, 19.6, 34); assume('Example weight. Ideal: four slings share it equally.', w(16.7, 21.6), 1432); }
     // 6: four slings, one after the other, faster and faster; a small counter
-    { const n = SLING.filter(q => t >= q).length; alpha(w(19.2, 21.7), () => txt('slings ' + n + ' / 4', W / 2, 1290, 40, LN, 800, 'center')); }
+    { const n = SLING.filter(q => t >= q).length; alpha(w(19.65, 21.7, .15), () => txt('slings ' + n + ' / 4', W / 2, 1290, 40, LN, 800, 'center')); }
     // 7: the sling force is larger than a quarter. Vectors: 1 m per 100 kN
     { const a = w(22.2, 25.1), B = V(gx, ring - RING, 0), k = eo(seg(t, TS[0] - .3, TS[0] + .4)), A2 = A[2];
       if (t > 22 && t < 26.5) {
@@ -615,23 +618,23 @@ window.render = t => {
       calc(['T = W / (4 sin 60°)', '  = 981 kN / 3.464', '  = 283 kN (28.9 t) each'], TS, t, LM, 1222, null, QS, 34);
       assume('Example weight and angle. Four slings may not share equally,', w(22.0, 28.8), 1400); assume('so real lifts are often rated on two legs.', w(22.0, 28.8), 1432); }
     // 8: lifted just clear; hook over the centre of gravity, the load level
-    { const a = w(26.6, 28.9); centre([V(gx, ring, 0), V(hd.x, hd.y - 3.9, hd.z)], a); leader('centre of gravity', V(fx, hd.y, hd.z), -60, 290, a); leader('just clear', V(fx, hd.y - 3.3, 0), 170, 90, w(26.9, 28.9));
-      alpha(a, () => { line([V(fx, hd.y, hd.z - 3.9), V(fx, hd.y, hd.z + 3.9)], LN, 2, [12, 7]); const p = px(V(fx, hd.y, hd.z + 3.9)); txt('level', p[0] - 10, p[1] - 30, 30, LN, 600, 'right'); }); }
+    { const a = w(26.6, 28.9); centre([V(gx, ring, 0), V(hd.x, hd.y - 3.9, hd.z)], a); to('centre of gravity', V(fx, hd.y, hd.z), 430, 1265, a); to('just clear', V(fx, hd.y - 3.3, 0), 690, 1265, w(26.9, 28.9)); to('level', V(fx, hd.y, hd.z + 3.9), 905, 720, a, 30);
+      alpha(a, () => { line([V(fx, hd.y, hd.z - 3.9), V(fx, hd.y, hd.z + 3.9)], LN, 2, [12, 7]); }); }
     // 9: over the shaft, then down: arrows, live depth graph
-    { const a1 = w(29.5, 30.8), a2 = w(31.0, 32.6), p0 = V(hd.x + 2.2, hd.y, 0);
-      alpha(a1, () => { const q0 = px(p0), q1 = px(p0.clone().add(V(5, 0, 0))); line([q0, q1], LN, 3.4); tip(q1, Math.atan2(q1[1] - q0[1], q1[0] - q0[0]), 24); txt('travels', q0[0] + 6, q0[1] - 30, 32); });
-      alpha(a2, () => { const b0 = V(hd.x, hd.y - 3.7, 0), q0 = px(b0), q1 = px(b0.clone().add(V(0, -5, 0))); line([q0, q1], LN, 3.4); tip(q1, Math.atan2(q1[1] - q0[1], q1[0] - q0[0]), 24); txt('lowers', q0[0] + 24, q0[1] + 18, 32); });
-      graph(28.9, 32.9, t, w(28.9, 32.9)); }
+    { const a1 = w(29.5, 30.8), a2 = w(31.0, 31.75), p0 = V(hd.x + 2.2, hd.y, 0);
+      alpha(a1, () => { const q0 = px(p0), q1 = px(p0.clone().add(V(5, 0, 0))); line([q0, q1], LN, 3.4); tip(q1, Math.atan2(q1[1] - q0[1], q1[0] - q0[0]), 24); });
+      alpha(a2, () => { const b0 = V(hd.x, hd.y - 3.7, 0), q0 = px(b0), q1 = px(b0.clone().add(V(0, -5, 0))); line([q0, q1], LN, 3.4); tip(q1, Math.atan2(q1[1] - q0[1], q1[0] - q0[0]), 24); });
+      graph(30.2, 32.9, t, w(30.75, 32.9)); }
     // 10: the shield joins the head; the bolts go in
-    { const n = BOLT1.filter(q => t >= q).length; alpha(w(34.2, 35.7), () => txt('bolts ' + n + ' / 4', W / 2, 430, 40, LN, 800, 'center')); leader('bolted joint', V(-8.7, YAX + 3.4, 0), -50, -250, w(34.3, 35.7)); }
+    { const n = BOLT1.filter(q => t >= q).length; alpha(w(34.2, 35.7), () => txt('bolts ' + n + ' / 4', 44, 1120, 36, LN, 800)); to('bolted joint', V(-8.7, YAX + 3.4, 0), 300, 760, w(34.3, 35.7)); }
     // 11: the finished machine
-    leader('tunnel boring machine', V(-5.2, YAX + 3.3, 0), -60, -320, w(38.8, 40.05));
-    { const n = BOLT2.filter(q => t >= q).length; alpha(w(37.7, 38.95), () => txt('bolts ' + n + ' / 4', W / 2, 430, 40, LN, 800, 'center')); }
+    to('tunnel boring machine', V(-9.6, YAX + 1, 3), 440, 1090, w(38.6, 40.1), 31);
+    { const n = BOLT2.filter(q => t >= q).length; alpha(w(37.7, 38.5), () => txt('bolts ' + n + ' / 4', 60, 1080, 36, LN, 800)); }
   }
   let dip = 0; for (const q of [CUT0, CUT1, CUT2, CUT3]) dip = Math.max(dip, 1 - Math.abs(t - q) / .14); alpha(dip, () => { g.fillStyle = '#f3f6f9'; g.fillRect(0, 0, W, H); });
   g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const lw = 141; alpha(.7, () => g.drawImage(logo, 64, 84, lw, lw * logo.height / logo.width));   // client: transparent PNG, top left, 70% opacity
   alpha(Math.max(1 - seg(t, TITLE - .35, TITLE), seg(t, DUR - .5, DUR - .15)), () => rich([['How do you get a giant ', 0], ['tunnel boring machine underground?', 1]], 370, 800, 70, 960));
-  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 1560); });
+  subs(t); alpha(seg(t, BRAND, BRAND + .4) * (1 - seg(t, DUR - 1.1, DUR - .6)), () => { rich([['Newton Crane Industries', 1]], 336, 800, 74, 1000); font(800, 66); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fillStyle = INK; g.fillText('Engineering the Movement.', W / 2, 428); });
 };
 // ---------- sound events for mix.py ----------
 const both = t => [{ type: 'land', t }, { type: 'clank', t }], hoist = (a, b) => [{ type: 'motor', kind: 'hoist', t: a, t1: b }, { type: 'pulley', t: a, t1: b }];

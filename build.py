@@ -1,7 +1,7 @@
 """Newton Reels build: the next queued topic on vishalviswan.pro -> voiceover -> Claude writes the 3D scene
 -> 60 fps render -> preview uploaded to the site for approval.
 
-Run once a day by .github/workflows/build.yml: prepare, then the render split over parallel jobs, then finish. Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN,
+Three steps: prepare (build.yml on GitHub), rendering on the office PC (render_pc.py), finish (done.yml on GitHub). Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN,
 and Chrome/ffmpeg/node on the machine. Publishing an approved video is a separate step.
 """
 import json
@@ -200,8 +200,7 @@ def guarded(e, fn, *a):
         raise
 
 
-def finish(e, folder, pieces):
-    final = assemble(folder, pieces)
+def finish(e, final):
     with open(final, "rb") as f:
         r = requests.post(f"{SITE}?a=bot_upload&id={e['id']}", data=f, timeout=600,
                           headers={"X-Reels-Token": os.environ["REELS_TOKEN"].strip(), "Content-Type": "video/mp4"})
@@ -211,12 +210,19 @@ def finish(e, folder, pieces):
     notify(f"🎬 Ready for your approval: {e['topic']}\nhttps://vishalviswan.pro/newton-reels/")
 
 
+def handed_over():
+    """Entry ids waiting for the office PC (branch render/<id>) or for their upload (done/<id>)."""
+    out = subprocess.run(["git", "ls-remote", "--heads", "origin", "render/*", "done/*"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return {ln.rsplit("/", 1)[1] for ln in out.splitlines()}
+
+
 def prepare():
-    """Step 1 of the build workflow. Writes id/folder to GITHUB_OUTPUT for the render and finish jobs."""
+    """Step 1. Writes id/folder to GITHUB_OUTPUT, for the branch that hands the episode to the office PC."""
     queue = site("bot_list")
-    for o in (x for x in queue if x["status"] == "building"):
-        # builds never overlap (workflow concurrency), so a "building" entry here belongs to a run that died
-        # before it could report back (e.g. the site was unreachable from that machine)
+    handed = handed_over()
+    for o in (x for x in queue if x["status"] == "building" and x["id"] not in handed):
+        # builds never overlap (workflow concurrency), and one that waits for the office PC has a branch, so this
+        # "building" entry belongs to a run that died before it could report back (e.g. the site was unreachable)
         fail(o, "the last build stopped before it could report back. Tap Build again to retry.")
         o["status"] = "failed"
     e = pick(queue, datetime.now(timezone.utc))
@@ -243,7 +249,7 @@ def prune(folder):
 
 
 def main(cmd, *a):
-    # prepare | piece <folder> <n> <i> | prune <folder> | assemble <folder> <pieces> | finish <id> <folder> <pieces> | fail <id> <msg>
+    # prepare | piece <folder> <n> <i> | prune <folder> | assemble <folder> <pieces> | finish <id> <final.mp4> | fail <id> <msg>
     if cmd == "prepare":
         prepare()
     elif cmd == "piece":
@@ -252,7 +258,7 @@ def main(cmd, *a):
         assemble(*a)
     elif cmd == "finish":
         e = entry(a[0])
-        guarded(e, finish, e, os.path.abspath(a[1]), os.path.abspath(a[2]))
+        guarded(e, finish, e, a[1])
     elif cmd == "prune":
         prune(a[0])
     elif cmd == "fail":

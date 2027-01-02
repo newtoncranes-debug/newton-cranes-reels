@@ -135,3 +135,41 @@ class Prune(unittest.TestCase):
         finally:
             b.EPS = old
         self.assertEqual(sorted(os.listdir(root)), ["ep12-long-cross-travel", "ep15-wire-rope", "ep16-gearbox"])
+
+
+class HandOver(unittest.TestCase):
+    def test_a_reel_waiting_for_the_office_pc_is_not_marked_failed(self):
+        from unittest import mock
+        queue = [e("building", id="waits"), e("building", id="died"), e("queued", id="next")]
+        for x in queue:
+            x["topic"] = x["id"]
+        refs = mock.Mock(stdout="abc\trefs/heads/render/waits\n")
+        with mock.patch.object(b, "site", return_value=queue), mock.patch.object(b.subprocess, "run", return_value=refs), \
+                mock.patch.object(b, "fail") as fail:
+            b.prepare()
+        self.assertEqual([c.args[0]["id"] for c in fail.call_args_list], ["died"])
+
+    def test_the_pc_takes_only_what_is_not_rendered(self):
+        from unittest import mock
+        import render_pc
+        with mock.patch.object(render_pc, "git", return_value="render/a\nrender/b\ndone/a"):
+            self.assertEqual(render_pc.waiting(), ["b"])
+
+    def test_a_crashed_piece_is_rendered_again(self):
+        import json, os, tempfile
+        from unittest import mock
+        import render_pc
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "events.json"), "w") as f:
+            json.dump({"dur": 4}, f)
+        film = os.path.join(d, "final.mp4")
+        open(film, "w").close()
+        calls = []
+
+        def run(cmd, cwd, **kw):
+            calls.append(cmd)
+            if len(calls) == 2:  # the first piece, first try
+                raise RuntimeError("Target crashed")
+        with mock.patch.object(b, "run", run), mock.patch.object(b, "assemble", return_value=film), mock.patch.object(render_pc.time, "sleep"):
+            self.assertEqual(render_pc.render(d), film)
+        self.assertEqual(len(calls), 1 + 4 + 1)  # npm, four pieces, one of them twice

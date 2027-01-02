@@ -1,13 +1,11 @@
-name: Finish Newton Reel
+name: Finish on one machine
 
-# Called by "Build Newton Reel": joins the rendered pieces, mixes the sound, uploads the preview to the site and
-# keeps the episode source. Safe to run again: it only reads the artifacts.
+# Called by "Send the preview" on branch done/<entry id>: uploads the film the office PC made, keeps the episode
+# source on main and removes the two hand-over branches. Safe to run again.
 on:
   workflow_call:
     inputs:
-      id: { type: string, required: true }
-      folder: { type: string, required: true }
-      render: { type: string, required: true }
+      last: { type: boolean, default: false }
 
 permissions:
   contents: write
@@ -15,60 +13,43 @@ permissions:
 jobs:
   finish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      ID: ${{ inputs.id }}
-      FOLDER: episodes/${{ inputs.folder }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install
+      - run: pip install -q -r requirements.txt
+
+      - name: Upload the preview, or report why the render failed
         run: |
-          for t in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && break || sleep 20; done
-          ffmpeg -version > /dev/null  # fails the step here, not later, if the install did not work
-          pip install -q -r requirements.txt numpy scipy soundfile soxr
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: episode
-          path: ${{ env.FOLDER }}
-
-      - name: Mark the entry failed if the render did not finish
-        if: inputs.render != 'success'
-        run: |
-          # keep the scene on a side branch so the failure can be reproduced on a PC (main stays clean)
-          git config user.name "reels-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -b debug/failed-build && git add -f "$FOLDER" && git commit -q -m "failed build $(date -u +%F' '%H:%M)" \
-            && git push -q -f origin debug/failed-build || true
-          python build.py fail "$ID" "The render did not finish (${{ inputs.render }}). Tap Build again to retry."
-          exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: piece-*
-          path: pieces
-          merge-multiple: true
-
-      - name: Join, mix, upload the preview
-        run: python build.py finish "$ID" "$FOLDER" pieces
-
-      - name: Record how the site connection failed (if it did)
-        if: failure()
-        run: |
-          for v in 4 6; do
-            r=$(curl -$v -sS -m 20 -o /dev/null -w "HTTP %{http_code} from %{remote_ip}" https://vishalviswan.pro/newton-reels/ 2>&1 | tr '\n' ' ')
-            echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
-          done
+          ID="${GITHUB_REF_NAME#done/}"
+          FOLDER=$(dirname "$(grep -lxF "$ID" episodes/*/.entry | head -1)")
+          echo "ID=$ID" >> "$GITHUB_ENV"; echo "FOLDER=$FOLDER" >> "$GITHUB_ENV"
+          if [ -f RENDER_ERROR.txt ]; then
+            python build.py fail "$ID" "$(cat RENDER_ERROR.txt)"
+          else
+            python build.py finish "$ID" "$FOLDER/out/final.mp4"
+            echo "KEEP=true" >> "$GITHUB_ENV"
+          fi
 
       - name: Keep the episode source
+        if: env.KEEP == 'true'
         run: |
           git config user.name "reels-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "$FOLDER/out" "$FOLDER/audio" && cp -r "$FOLDER" "$RUNNER_TEMP/episode"
+          git fetch -q --depth 1 origin main && git checkout -q -f -B main FETCH_HEAD
+          rm -rf "$FOLDER" && cp -r "$RUNNER_TEMP/episode" "$FOLDER"
           python build.py prune "$FOLDER"
           git add -A episodes
-          git diff --cached --quiet || (git commit -q -m "episode: $(date -u +%F)" && git pull -q --rebase && git push -q)
+          git diff --cached --quiet || (git commit -q -m "episode: $(date -u +%F)" && (git push -q origin main || (git pull -q --rebase origin main && git push -q origin main)))
+
+      # after the third failed machine too: without its branches the entry is marked failed at the next check, ready for "Build again"
+      - name: Remove the hand-over branches
+        if: success() || inputs.last
+        run: for b in "render/$ID" "done/$ID"; do git push -q origin --delete "$b" || true; done

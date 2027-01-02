@@ -1,0 +1,29 @@
+name: Send the preview
+
+# Started when the office PC pushes a finished film as branch done/<entry id>. Some GitHub machines can't reach
+# Hostinger, so if the upload fails it runs again on a fresh machine (up to 3).
+on:
+  push:
+    branches: ["done/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  first:
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+
+  second:
+    needs: first
+    if: failure() && needs.first.result == 'failure'
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+
+  third:
+    needs: second
+    if: failure() && needs.second.result == 'failure'
+    uses: ./.github/workflows/finish.yml
+    secrets: inherit
+    with:
+      last: true

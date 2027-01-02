@@ -38,7 +38,7 @@ Feedback on the last version of this Short, which was rejected (fix this first; 
 - Keep enough shade in the whites (floor darker than the models, soft shadows) for shapes to read; nothing burnt out.
 - weather(material, ...) for worn steel, paint and concrete on the crane; bake(group) merges static detail into one mesh per material. Bake everything that does not move.
 - Glows and sky go into noAO, or their squares show in the shading pass.
-- Rendering has no graphics card and a time limit. This folder's film is the upper limit for detail: do not add more models than it has, and remove its hook block close-ups, display stand and load when the topic does not use them.
+- Every rule here holds in full, whatever it costs in time (client, 2 Jan 2027): never leave out a step, a check, realism or detail to be quicker. The film itself is rendered on a PC with a graphics card; only your check stills here are slow. This folder's film shows the level of detail wanted. Remove its hook block close-ups, display stand and load when the topic does not use them.
 
 ## Engineering overlays (approved 2 Jan 2027: "this is the quality we are moving forward with")
 Use the helpers in main.js: leader() for part names, dim() for dimensions with extension lines and arrowheads, vec() for forces, centre() for centre lines, arcLine() for angles, calc() for a sum, graph() for a live graph, scaleBar() and assume().

@@ -1,12 +1,12 @@
 name: Build Newton Reel
 
 # Writes the scripts for the next topics on vishalviswan.pro/newton-reels, takes the first one, makes the voiceover, has Claude write the 3D scene,
-# renders at 60 fps in 16 parallel pieces, joins them and puts the preview on the site for approval.
+# and hands it to the office PC as branch render/<id>. render_pc.py renders it there and pushes done/<id>; done.yml then
+# puts the preview on the site for approval. (Private repository: 2,000 free minutes a month, rendering here took 370 a reel.)
 # One build at a time, up to two finished videos waiting.
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 min: picks up new topics and "Build again" without anyone opening GitHub;
-                             # a check with nothing to build ends in under a minute
+    - cron: "5 */3 * * *"    # every 3 hours from 05:35 IST (GitHub often starts a little late): picks up new topics and "Build again"; every check costs at least one free minute
   workflow_dispatch:
 
 concurrency:
@@ -15,14 +15,12 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read  # for the minutes counter
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    outputs:
-      id: ${{ steps.prepare.outputs.id }}
-      folder: ${{ steps.prepare.outputs.folder }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -61,6 +59,14 @@ jobs:
           SOFTWARE_GL: "1"
         run: python build.py prepare
 
+      - name: Show the minutes left on the page
+        if: always()
+        continue-on-error: true  # only information: it must never stop a reel
+        env:
+          REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python minutes.py
+
       - name: Record how the site connection failed (if it did)
         if: failure()
         run: |
@@ -69,16 +75,17 @@ jobs:
             echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
           done
 
-      - name: Hand the episode to the render machines
+      - name: Hand the episode to the office PC
         if: steps.prepare.outputs.id != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: episode
-          include-hidden-files: true  # keeps .entry, which ties the folder to its site entry
-          path: |
-            episodes/${{ steps.prepare.outputs.folder }}/
-            !episodes/**/node_modules/
-          retention-days: 2
+        env:
+          ID: ${{ steps.prepare.outputs.id }}
+          FOLDER: episodes/${{ steps.prepare.outputs.folder }}
+        run: |
+          git config user.name "reels-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "$FOLDER/tools/node_modules" "$FOLDER/stills" "$FOLDER/out"
+          git checkout -q -b "render/$ID" && git add -f "$FOLDER" && git commit -q -m "prepared: ${FOLDER#episodes/}"  # -f: the voice is ignored on main
+          git push -q -f origin "render/$ID"
 
       - name: Upload the episode folder if this step failed (for debugging)
         if: failure()
@@ -88,44 +95,4 @@ jobs:
           path: |
             episodes/
             !episodes/**/node_modules/
-          retention-days: 5
-
-  render:
-    needs: prepare
-    if: needs.prepare.outputs.id != ''
-    uses: ./.github/workflows/render.yml
-    with:
-      folder: ${{ needs.prepare.outputs.folder }}
-      source: episode
-
-  # Joining and uploading needs the site. Some GitHub machines can't reach Hostinger, so if this fails it runs
-  # again on a fresh machine (up to 3 machines); the rendered pieces are reused, nothing is rendered twice.
-  finish:
-    needs: [prepare, render]
-    if: always() && needs.prepare.outputs.id != ''
-    uses: ./.github/workflows/finish.yml
-    secrets: inherit
-    with:
-      id: ${{ needs.prepare.outputs.id }}
-      folder: ${{ needs.prepare.outputs.folder }}
-      render: ${{ needs.render.result }}
-
-  finish-retry:
-    needs: [prepare, render, finish]
-    if: always() && needs.render.result == 'success' && needs.finish.result == 'failure'
-    uses: ./.github/workflows/finish.yml
-    secrets: inherit
-    with:
-      id: ${{ needs.prepare.outputs.id }}
-      folder: ${{ needs.prepare.outputs.folder }}
-      render: success
-
-  finish-retry-2:
-    needs: [prepare, render, finish-retry]
-    if: always() && needs.render.result == 'success' && needs.finish-retry.result == 'failure'
-    uses: ./.github/workflows/finish.yml
-    secrets: inherit
-    with:
-      id: ${{ needs.prepare.outputs.id }}
-      folder: ${{ needs.prepare.outputs.folder }}
-      render: success
+          retention-days: 1

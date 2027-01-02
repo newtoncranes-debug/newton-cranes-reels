@@ -169,30 +169,30 @@ class HandOver(unittest.TestCase):
             b.prepare()
         self.assertEqual(build.call_args.args[1], [60])
 
-    def pc(self, pressed_ago, idle, ids):
-        """What the PC does: the entries it renders and whether it asks GitHub to prepare one."""
+    def pc(self, pressed_ago=None, idle=False, ids=(), now=False, online=True, unsent=False):
+        """What the PC does: the entries it renders, whether it asks GitHub to prepare one, whether it uses the network."""
         import time
         from unittest import mock
         import render_pc as r
-        ten = time.struct_time((2027, 1, 2, 12, 10, 0, 5, 2, 0))
-        with mock.patch.object(r, "page", return_value=int(time.time() - pressed_ago) if pressed_ago is not None else 0), mock.patch.object(r, "idle", return_value=idle), \
-                mock.patch.object(r, "git") as git, mock.patch.object(r, "waiting", return_value=ids), mock.patch.object(r, "one") as one, \
-                mock.patch.object(r, "prepare_one") as ask, mock.patch.object(r.time, "localtime", return_value=ten), mock.patch.object(r.os, "name", "test"):
-            r.main()
-        return [c.args[0] for c in one.call_args_list], ask.called, git.called
+        with mock.patch.multiple(r, page=mock.Mock(return_value=int(time.time() - pressed_ago) if pressed_ago is not None else 0), idle=mock.Mock(return_value=idle),
+                                 git=mock.DEFAULT, waiting=mock.Mock(return_value=list(ids)), one=mock.DEFAULT, prepare_one=mock.DEFAULT, say=mock.DEFAULT, send=mock.DEFAULT,
+                                 fetch=mock.Mock(return_value=online), fresh=mock.Mock(return_value=True), made=mock.Mock(return_value={"x": not unsent})) as m, \
+                mock.patch.object(r.os, "name", "test"):
+            r.main(now)
+            return [c.args[0] for c in m["one"].call_args_list], m["prepare_one"].called, r.fetch.called
 
-    def test_the_pc_leaves_a_user_alone_until_asked(self):
-        self.assertEqual(self.pc(None, False, ["a"]), ([], False, False))
-        self.assertEqual(self.pc(None, True, ["a", "b"]), (["a", "b"], False, True))
-        self.assertEqual(self.pc(60, False, ["a", "b"]), (["a", "b"], False, True))    # pressed: also while the PC is in use
-        self.assertEqual(self.pc(60, False, []), ([], True, True))                     # nothing prepared: GitHub is asked
-        self.assertEqual(self.pc(4 * 3600, False, ["a"]), ([], False, False))          # an old press no longer counts
+    def test_the_pc_leaves_a_user_alone(self):
+        self.assertEqual(self.pc(ids="a"), ([], False, False))                          # in use: not even the network
+        self.assertEqual(self.pc(ids="a", unsent=True), ([], False, True))              # a film made offline is still sent
+        self.assertEqual(self.pc(idle=True, ids="ab"), (["a", "b"], False, True))
+        self.assertEqual(self.pc(60, idle=True), ([], True, True))                      # "Render now" on the page: GitHub is asked
+        self.assertEqual(self.pc(4 * 3600, idle=True), ([], False, True))               # an old press no longer counts
 
-    def test_the_pc_takes_only_what_is_not_rendered(self):
-        from unittest import mock
-        import render_pc
-        with mock.patch.object(render_pc, "git", return_value="render/a\nrender/b\ndone/a"):
-            self.assertEqual(render_pc.waiting(), ["b"])
+    def test_the_desktop_icon_starts_at_once_also_offline(self):
+        self.assertEqual(self.pc(now=True, ids="ab"), (["a", "b"], False, True))
+        self.assertEqual(self.pc(now=True, ids="a", online=False), (["a"], False, True))
+        self.assertEqual(self.pc(now=True), ([], True, True))
+        self.assertEqual(self.pc(now=True, online=False), ([], False, True))
 
     def test_a_crashed_piece_is_rendered_again(self):
         import json, os, tempfile
@@ -209,6 +209,6 @@ class HandOver(unittest.TestCase):
             calls.append(cmd)
             if len(calls) == 2:  # the first piece, first try
                 raise RuntimeError("Target crashed")
-        with mock.patch.object(b, "run", run), mock.patch.object(b, "assemble", return_value=film), mock.patch.object(render_pc.time, "sleep"):
+        with mock.patch.object(b, "run", run), mock.patch.object(b, "assemble", return_value=film), mock.patch.object(render_pc.time, "sleep"), mock.patch.object(render_pc, "say"):
             self.assertEqual(render_pc.render(d), film)
         self.assertEqual(len(calls), 1 + 4 + 1)  # npm, four pieces, one of them twice

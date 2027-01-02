@@ -55,7 +55,7 @@ class Style(unittest.TestCase):
         seen = {}
 
         def claude(cmd, cwd, **kw):  # stands in for Claude writing the scene
-            seen["prompt"] = cmd[2]
+            seen["prompt"] = kw["input"]
             with open(os.path.join(cwd, "src", "main.js"), encoding="utf-8") as f:
                 seen["scene"] = f.read()
             with open(os.path.join(cwd, "src", "main.js"), "a", encoding="utf-8") as f:
@@ -93,7 +93,7 @@ class Style(unittest.TestCase):
             def claude(cmd, cwd, **kw):  # changes only the README, as when the fix is already in the scene
                 with open(os.path.join(cwd, "src", "main.js"), encoding="utf-8") as f:
                     seen["kept"] = f.read().startswith("// mine")
-                seen["fix"] = "wants corrections, not a new film" in cmd[2]
+                seen["fix"] = "wants corrections, not a new film" in kw["input"]
                 with open(os.path.join(cwd, "README.md"), "a") as f:
                     f.write("checked")
                 return mock.Mock(returncode=0, stdout="", stderr="")
@@ -142,57 +142,86 @@ class Prune(unittest.TestCase):
 
 
 class HandOver(unittest.TestCase):
-    MORNING = datetime(2027, 1, 20, 0, 30, tzinfo=timezone.utc)  # 06:00 IST
+    DAY = datetime(2027, 1, 20, 0, 35, tzinfo=timezone.utc)
 
-    def test_a_reel_waiting_for_the_office_pc_is_not_marked_failed(self):
+    def test_a_stopped_run_is_cleaned_up(self):
         from unittest import mock
-        queue = [dict(e("building", id="waits"), topic="w"), dict(e("building", id="died"), topic="d")]
-        with mock.patch.object(b, "site", side_effect=lambda a, *k, **kw: queue if a == "bot_list" else {}), \
-                mock.patch.object(b, "handed_over", return_value={"waits": ("ep60-w", 1)}), mock.patch.object(b, "fail") as fail:
-            b.prepare()
-        self.assertEqual([c.args[0]["id"] for c in fail.call_args_list], ["died"])
+        old, new = (self.DAY - timedelta(hours=5)).isoformat(), (self.DAY - timedelta(hours=1)).isoformat()
 
-    def test_github_renders_only_when_the_stock_is_empty(self):
-        q, handed = [e("building", id="w")], {"w": ("ep60-w", 23)}
-        self.assertEqual(b.takeover(q, handed, None, self.MORNING)["id"], "w")
-        self.assertIsNone(b.takeover(q + [e("ready")], handed, None, self.MORNING))       # one is left to approve
-        self.assertIsNone(b.takeover(q, {"w": ("ep60-w", 5)}, None, self.MORNING))         # the PC had no daytime yet
-        self.assertIsNone(b.takeover(q, handed, None, self.MORNING.replace(hour=9)))
-        self.assertIsNone(b.takeover(q, handed, 1400, self.MORNING))                       # 11 days at 50 a day must stay covered
-        self.assertIsNotNone(b.takeover(q, handed, 1600, self.MORNING))
+        def q():
+            return [{"id": "waits", "status": "building", "updated": old}, {"id": "pc", "status": "building", "updated": new, "note": b.PC_NOTE},
+                    {"id": "gh", "status": "building", "updated": old, "note": "GitHub"}, {"id": "gh-busy", "status": "building", "updated": new, "note": "GitHub"}]
+        for pc, back in ((True, ["pc"]), (False, [])):
+            with mock.patch.object(b, "PC", pc), mock.patch.object(b, "set_status") as st, mock.patch.object(b, "fail") as fail:
+                b.tidy(q(), {"waits": ("ep60-w", 1)}, self.DAY)
+            self.assertEqual([c.args[0]["id"] for c in st.call_args_list], back)  # on GitHub a young one of the PC is left alone
+            self.assertEqual([c.args[0]["id"] for c in fail.call_args_list], ["gh"])
+
+    def test_github_makes_one_only_when_the_stock_is_empty(self):
+        w, n = e("building", id="w"), e("queued", id="n")
+
+        def job(q, hours=0, left=None):
+            return b.backup(q, {"w": ("ep60-w", hours)}, left, self.DAY)
+        self.assertIsNone(job([e("ready"), n]))
+        self.assertIsNone(job([e("approved"), w], 30))
+        self.assertEqual(job([w, n], 30), ("take", w))      # prepared yesterday, the PC stayed off
+        self.assertIsNone(job([w, n], 3))                   # the PC is at it
+        self.assertEqual(job([n]), ("build", n))
+        self.assertIsNone(job([n], left=1100))              # the posting of the other 11 days must stay covered
+        self.assertIsNotNone(job([n], left=1300))
+        self.assertIsNone(job([]))
 
     def test_a_new_folder_skips_numbers_that_wait_for_the_pc(self):
         from unittest import mock
-        queue = [dict(e("building", id="w"), topic="w"), dict(e("queued", id="n"), topic="n")]
-        with mock.patch.object(b, "site", side_effect=lambda a, *k, **kw: queue if a == "bot_list" else {}), mock.patch.object(b, "set_status"), \
+        queue = [dict(e("building", id="w"), topic="w", updated=datetime.now(timezone.utc).isoformat()), dict(e("queued", id="n"), topic="n")]
+        with mock.patch.object(b, "PC", True), mock.patch.object(b, "site", return_value=queue), mock.patch.object(b, "set_status"), \
                 mock.patch.object(b, "handed_over", return_value={"w": ("ep60-w", 1)}), mock.patch.object(b, "build", return_value=(0, "ep61-n")) as build:
             b.prepare()
         self.assertEqual(build.call_args.args[1], [60])
 
-    def pc(self, pressed_ago=None, idle=False, ids=(), now=False, online=True, unsent=False):
-        """What the PC does: the entries it renders, whether it asks GitHub to prepare one, whether it uses the network."""
-        import time
+    def pc(self, idle=False, ids=(), now=False, online=True, unsent=False, keys=True, new=0, failed=False):
+        """What the PC does: the entries it renders, how often it looks for a new reel to make, whether it uses the network."""
         from unittest import mock
         import render_pc as r
-        with mock.patch.multiple(r, page=mock.Mock(return_value=int(time.time() - pressed_ago) if pressed_ago is not None else 0), idle=mock.Mock(return_value=idle),
-                                 git=mock.DEFAULT, waiting=mock.Mock(return_value=list(ids)), one=mock.DEFAULT, prepare_one=mock.DEFAULT, say=mock.DEFAULT, send=mock.DEFAULT,
-                                 fetch=mock.Mock(return_value=online), fresh=mock.Mock(return_value=True), made=mock.Mock(return_value={"x": not unsent})) as m, \
-                mock.patch.object(r.os, "name", "test"):
+        todo, count = list(ids), []
+
+        def make():
+            if len(count) == new:
+                return False
+            todo.append(f"new{len(count)}")
+            count.append(1)
+            return True
+        with mock.patch.multiple(r, page=mock.Mock(), idle=mock.Mock(return_value=idle), git=mock.Mock(), home=mock.Mock(), waiting=lambda: list(todo), say=mock.Mock(),
+                                 send=mock.Mock(), keys={"k": 1} if keys else {}, fetch=mock.Mock(return_value=online), fresh=lambda name, s: name == ".fetched" or failed,
+                                 made=mock.Mock(return_value={"x": not unsent}), one=mock.Mock(side_effect=todo.remove), make_next=mock.Mock(side_effect=make)), \
+                mock.patch.object(r.os, "name", "test"), mock.patch.object(r.socket, "socket"):  # a real render may be running
             r.main(now)
-            return [c.args[0] for c in m["one"].call_args_list], m["prepare_one"].called, r.fetch.called
+            return [c.args[0] for c in r.one.call_args_list], r.make_next.call_count, r.fetch.called
 
     def test_the_pc_leaves_a_user_alone(self):
-        self.assertEqual(self.pc(ids="a"), ([], False, False))                          # in use: not even the network
-        self.assertEqual(self.pc(ids="a", unsent=True), ([], False, True))              # a film made offline is still sent
-        self.assertEqual(self.pc(idle=True, ids="ab"), (["a", "b"], False, True))
-        self.assertEqual(self.pc(60, idle=True), ([], True, True))                      # "Render now" on the page: GitHub is asked
-        self.assertEqual(self.pc(4 * 3600, idle=True), ([], False, True))               # an old press no longer counts
+        self.assertEqual(self.pc(ids="a"), ([], 0, False))                     # in use: not even the network
+        self.assertEqual(self.pc(ids="a", unsent=True), ([], 0, True))         # a film made offline is still uploaded
+        self.assertEqual(self.pc(idle=True, ids="ab", new=1), (["a", "b", "new0"], 2, True))
+        self.assertEqual(self.pc(idle=True, ids="a", new=1, failed=True), (["a"], 0, True))  # pause after a failure
+        self.assertEqual(self.pc(now=True, new=1, failed=True), (["new0"], 2, True))          # a click tries at once
 
-    def test_the_desktop_icon_starts_at_once_also_offline(self):
-        self.assertEqual(self.pc(now=True, ids="ab"), (["a", "b"], False, True))
-        self.assertEqual(self.pc(now=True, ids="a", online=False), (["a"], False, True))
-        self.assertEqual(self.pc(now=True), ([], True, True))
-        self.assertEqual(self.pc(now=True, online=False), ([], False, True))
+    def test_one_click_fills_the_stock(self):
+        self.assertEqual(self.pc(now=True, new=4), (["new0", "new1", "new2", "new3"], 5, True))
+        self.assertEqual(self.pc(now=True, ids="ab", online=False, new=4), (["a", "b"], 0, True))  # offline: only what is prepared
+        self.assertEqual(self.pc(now=True, ids="a", keys=False, new=4), (["a"], 0, True))           # without keys: only what GitHub prepared
+
+    @unittest.skipUnless(__import__("os").name == "nt", "Windows encryption")
+    def test_the_keys_are_stored_encrypted(self):
+        import os, tempfile
+        from unittest import mock
+        import keys_pc as k
+        d = tempfile.mkdtemp()
+        with mock.patch.multiple(k, HOME=d, CLAUDE_HOME=d, FILE=os.path.join(d, "keys.dat")):
+            self.assertEqual(k.load(), {})
+            k.save({n: "secret-" + n for n in k.NAMES})
+            with open(k.FILE, "rb") as f:
+                self.assertNotIn(b"secret", f.read())
+            self.assertEqual(k.load()["REELS_TOKEN"], "secret-REELS_TOKEN")
 
     def test_a_crashed_piece_is_rendered_again(self):
         import json, os, tempfile

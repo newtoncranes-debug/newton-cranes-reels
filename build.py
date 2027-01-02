@@ -1,8 +1,9 @@
 """Newton Reels build: the next queued topic on vishalviswan.pro -> voiceover -> Claude writes the 3D scene
 -> 60 fps render -> preview uploaded to the site for approval.
 
-Three steps: prepare (build.yml on GitHub), rendering on the office PC when it is idle (render_pc.py; on GitHub only if no finished reel is left), finish (done.yml on GitHub). Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN,
-and Chrome/ffmpeg/node on the machine. Publishing an approved video is a separate step.
+The office PC does all of it (render_pc.py runs `prepare` here with NEWTON_PC=1). GitHub runs the same steps once a day
+only when no finished reel is left (build.yml). Needs REELS_TOKEN, GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN and
+Chrome/ffmpeg/node on the machine. Publishing an approved video is a separate step.
 """
 import json
 import os
@@ -22,7 +23,9 @@ EPS = os.path.join(ROOT, "episodes")
 MADE = ("ready", "approved", "publishing")  # finished videos waiting for the client or for their posting slot
 AHEAD = 4  # reels in stock, finished or on their way, so the office PC can be off for some days
 BACKUP = 1000  # billed minutes of one reel rendered on GitHub's small machines for private repositories (estimate, 3 Jan 2027)
-DAILY = 50     # billed minutes of a normal day: preparing one reel, the checks and the posting
+DAILY = 17     # billed minutes of a normal day: the posting and one check
+PC = os.environ.get("NEWTON_PC") == "1"
+PC_NOTE = "Your PC is making this one."
 STYLE = "ep50-what-does-a-crane-sheave-do"  # the look the client approved (2 Jan 2027): every Short starts from this folder
 CARD_EP = ("a second two-colour headline 'Episode {}: <topic in 2-4 words>' while the 'Welcome to Episode …' line is spoken, "
            "then it leaves too (as in ../ep26-why-dont-steel-wheels-slip-on-steel-rails)")
@@ -79,7 +82,7 @@ def pick(queue, now, handed=()):
 
 def run(cmd, cwd, **kw):
     print("$", " ".join(cmd)[:200], flush=True)
-    r = subprocess.run(cmd, cwd=cwd, stderr=subprocess.PIPE, text=True, errors="replace", **kw)
+    r = subprocess.run([shutil.which(cmd[0]) or cmd[0], *cmd[1:]], cwd=cwd, stderr=subprocess.PIPE, encoding="utf-8", errors="replace", **kw)  # which: npm is npm.cmd on Windows
     sys.stderr.write(r.stderr)
     if r.returncode:  # the error text goes into the site note and the run page, not just the log
         raise RuntimeError(f"{os.path.basename(cmd[0])} failed ({r.returncode}): {r.stderr.strip()[-400:]}")
@@ -142,9 +145,9 @@ def build(e, taken=()):
         description=e["description"], lines=lines, start=(START_FIX if last else START_NEW).format(folder=os.path.basename(folder), base=STYLE), steps=e.get("steps") or "", note=e.get("note") or "")
     extra = ("README.md",) if last else ()  # a fix may need no scene change, but it always gets a README line
     before = scene(folder, extra)
-    r = subprocess.run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
-                        "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60,
-                       capture_output=True, text=True, errors="replace")
+    r = subprocess.run(["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", CLAUDE_TOOLS,
+                        "--add-dir", EPS, "--max-turns", "150"], cwd=folder, timeout=90 * 60, input=prompt,  # stdin: Windows limits a command line to 32,000 characters
+                       capture_output=True, encoding="utf-8", errors="replace")
     print(r.stdout, r.stderr, sep="\n", flush=True)
     if r.returncode or scene(folder, extra) == before:  # e.g. the Pro plan's usage limit: Claude answers but writes nothing
         said = (r.stdout.strip() or r.stderr.strip())[-400:]
@@ -217,7 +220,8 @@ def handed_over():
     """{entry id: (folder, hours since it was prepared)} of the episodes waiting for the office PC (branch render/<id>) or
     for their upload (done/<id>). The commit subject is the folder name."""
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    git("fetch", "-q", "--prune", "--depth", "1", "--filter=blob:none", "origin", "+refs/heads/render/*:refs/remotes/origin/render/*", "+refs/heads/done/*:refs/remotes/origin/done/*")
+    few = () if PC else ("--depth", "1", "--filter=blob:none")  # GitHub starts from an almost empty copy; the PC has a complete one, which this would cut short
+    git("fetch", "-q", "--prune", *few, "origin", "+refs/heads/render/*:refs/remotes/origin/render/*", "+refs/heads/done/*:refs/remotes/origin/done/*")
     out, now = {}, datetime.now(timezone.utc).timestamp()
     for ln in git("for-each-ref", "--format=%(refname:lstrip=4) %(committerdate:unix) %(subject)", "refs/remotes/origin/render", "refs/remotes/origin/done").splitlines():
         id, when, folder = ln.split(" ", 2)
@@ -225,49 +229,78 @@ def handed_over():
     return out
 
 
-def takeover(queue, handed, left, now):
-    """The entry GitHub must render itself, or None. Only in the morning, when nothing finished is left to post or approve,
-    the office PC had half a day for it, and the free minutes cover it without stopping the rest of the month.
-    left: free minutes left, None while the repository is public."""
-    if now.hour >= 3 or any(e["status"] in MADE for e in queue):
+def tidy(queue, handed, now):
+    """Entries "building" without a branch belong to a run that died. The PC's own go back in the queue; the others are marked failed."""
+    for o in (x for x in queue if x["status"] == "building" and x["id"] not in handed):
+        mine, hours = (o.get("note") or "").startswith(PC_NOTE), (now - datetime.fromisoformat(o["updated"])).total_seconds() / 3600
+        if mine and (PC or hours >= 4):  # on the PC nothing else makes reels, so its own unfinished one can only be a stopped run
+            set_status(o, "queued", note="")
+            o["status"] = "queued"
+        elif hours >= 4:
+            fail(o, "the last build stopped before it could report back. Tap Build again to retry.")
+            o["status"] = "failed"
+
+
+def backup(queue, handed, left, now):
+    """What GitHub must do itself: ("take", entry) for one the PC prepared and did not render, ("build", entry or None) for a
+    new one, None for nothing. Only when no finished reel is left to post or approve, and the free minutes cover it without
+    stopping the posting for the rest of the month. left: free minutes left, None while the repository is public."""
+    if any(e["status"] in MADE for e in queue):
         return None
     days = ((now.replace(day=28) + timedelta(days=4)).replace(day=1) - now).days  # until the minutes start again
     if left is not None and left < BACKUP + DAILY * days:
-        print(f"::warning::No finished reel left, but {left} free minutes do not cover a render on GitHub. It waits for the office PC.")
+        print(f"::warning::No finished reel left, but {left} free minutes do not cover making one on GitHub. It waits for the office PC.")
         return None
-    return next((e for e in queue if e["status"] == "building" and handed.get(e["id"], ("", 0))[1] >= 12), None)
+    making = [e for e in queue if e["status"] == "building"]
+    old = next((e for e in making if handed.get(e["id"], ("", 0))[1] >= 12), None)
+    if old or making:
+        return ("take", old) if old else None  # a young one: the PC is at it
+    e = next((e for e in queue if e["status"] in ("planned", "queued")), None)
+    return ("build", e) if e else None
+
+
+def github_job():
+    """(queue, handed, job) for a run on GitHub."""
+    queue, handed, now = site("bot_list"), handed_over(), datetime.now(timezone.utc)
+    tidy(queue, handed, now)
+    m = site("bot_minutes") or {}
+    return queue, handed, backup(queue, handed, m.get("left") if m.get("private") else None, now)
+
+
+def needed():
+    """The daily check: tells build.yml whether the long steps have to run at all."""
+    queue, _, job = github_job()
+    made = sum(e["status"] in MADE for e in queue)
+    print(f"::notice::{made} finished reels in stock. " + ("GitHub makes one itself." if job else "Nothing to do."))
+    outputs(need="yes" if job else "no")
 
 
 def prepare():
-    """Step 1. Writes id/folder to GITHUB_OUTPUT, and who renders it: by=pc or by=github."""
-    queue = site("bot_list")
-    handed = handed_over()
-    for o in (x for x in queue if x["status"] == "building" and x["id"] not in handed):
-        # builds never overlap (workflow concurrency), and one that waits for the office PC has a branch, so this
-        # "building" entry belongs to a run that died before it could report back (e.g. the site was unreachable)
-        fail(o, "the last build stopped before it could report back. Tap Build again to retry.")
-        o["status"] = "failed"
-    now = datetime.now(timezone.utc)
-    m = site("bot_minutes") or {}
-    e = takeover(queue, handed, m.get("left") if m.get("private") else None, now)
-    if e:
-        folder = handed[e["id"]][0]
-        print("The office PC was off, GitHub renders:", e["topic"])
-        set_status(e, "building", note="Your PC was off, so GitHub is rendering this one.")
-        subprocess.run(["git", "checkout", "-q", f"origin/render/{e['id']}", "--", f"episodes/{folder}"], cwd=ROOT, check=True)
-        subprocess.run(["git", "push", "-q", "origin", "--delete", f"render/{e['id']}"], cwd=ROOT, check=True)  # the PC must not start it too
-        return outputs(id=e["id"], folder=folder, by="github")
-    e = pick(queue, now, handed)
+    """Step 1: script to scene. Writes id/folder to GITHUB_OUTPUT."""
+    if PC:
+        queue, handed = site("bot_list"), handed_over()
+        tidy(queue, handed, datetime.now(timezone.utc))
+        e = pick(queue, None, handed)
+    else:
+        queue, handed, job = github_job()
+        if job and job[0] == "take":
+            e = job[1]
+            folder = handed[e["id"]][0]
+            print("The office PC was off, GitHub renders:", e["topic"])
+            set_status(e, "building", note="Your PC was off, so GitHub is rendering this one.")
+            subprocess.run(["git", "checkout", "-q", f"origin/render/{e['id']}", "--", f"episodes/{folder}"], cwd=ROOT, check=True)
+            subprocess.run(["git", "push", "-q", "origin", "--delete", f"render/{e['id']}"], cwd=ROOT, check=True)  # the PC must not start it too
+            return outputs(id=e["id"], folder=folder)
+        e = next((x for x in queue if x["status"] == "queued"), None) if job else None
     if not e:
         seen = ", ".join(f"{x['status']}: {x['topic'][:40]}" for x in queue) or "queue empty"
         print(f"::notice::Nothing to build ({seen})")  # shows on the run page
         return
     print("Building:", e["topic"])
-    set_status(e, "building")
+    set_status(e, "building", note=PC_NOTE if PC else "GitHub is making this one, because no finished reel was left.")
     taken = [int(re.match(r"ep(\d+)-", f).group(1)) for f, _ in handed.values() if re.match(r"ep\d+-", f)]  # not on main yet
     _, folder = guarded(e, build, e, taken)
-    set_status(e, "building", note="Prepared. Your PC makes the video when it is on and nobody is using it.")
-    outputs(id=e["id"], folder=os.path.basename(folder), by="pc")
+    outputs(id=e["id"], folder=os.path.basename(folder))
 
 
 def outputs(**kv):
@@ -287,9 +320,11 @@ def prune(folder):
 
 
 def main(cmd, *a):
-    # prepare | piece <folder> <n> <i> | prune <folder> | assemble <folder> <pieces> | finish <id> <final.mp4> | fail <id> <msg>
+    # needed | prepare | piece <folder> <n> <i> | prune <folder> | assemble <folder> <pieces> | finish <id> <final.mp4> | fail <id> <msg>
     if cmd == "prepare":
         prepare()
+    elif cmd == "needed":
+        needed()
     elif cmd == "piece":
         print(piece(a[0], int(a[1]), int(a[2])))
     elif cmd == "assemble":

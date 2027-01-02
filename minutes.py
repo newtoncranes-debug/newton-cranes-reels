@@ -2,7 +2,7 @@
 
 GitHub's own billing numbers need the owner's login, so this adds up the running time of every workflow run, each rounded up
 to a full minute, as GitHub bills them. Only the time since the repository became private counts: public ones are free.
-Run by build.yml at every check. Needs GITHUB_TOKEN (read only) and REELS_TOKEN.
+Run by build.yml once a day. Needs GITHUB_TOKEN (read only) and REELS_TOKEN.
 """
 import math
 import os
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from publisher import http, site
 
 LIMIT = 2000  # GitHub Free, private repositories; resets on the 1st (Pro: 3000)
-BUILD = 35    # minutes of one reel on GitHub until this month has a real one to go by
+BUILD = 1000  # minutes of one reel made completely on GitHub (estimate); reels made on the office PC cost none
 
 
 def t(s):
@@ -28,8 +28,8 @@ def count(runs, since, now, jobs=lambda r: []):
             m = max(1, math.ceil((end - t(r["run_started_at"])).total_seconds() / 60))
             side = [j for j in jobs(r) if j.get("started_at") and j["conclusion"] != "skipped"] if r["name"] == "Build Newton Reel" and m >= 10 else []
             mins.append((r["name"], sum(max(1, math.ceil(((t(j["completed_at"]) if j["completed_at"] else now) - t(j["started_at"])).total_seconds() / 60)) for j in side) or m))
-    built = [m for name, m in mins if name == "Build Newton Reel" and 10 <= m < 120]  # without the rare renders on GitHub
-    return sum(m for _, m in mins), round(sum(built) / len(built)) + 3 if built else BUILD
+    built = [m for name, m in mins if name == "Build Newton Reel" and m >= 120]
+    return sum(m for _, m in mins), round(sum(built) / len(built)) if built else BUILD
 
 
 def report(private, runs, last, now, jobs=lambda r: []):

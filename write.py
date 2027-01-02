@@ -1,7 +1,7 @@
 """Newton Reels writer: fills in title, description, script and animation steps for the next planned topics on
 vishalviswan.pro, and proposes new topics when the list runs low. The client reads them there before they are built.
 
-Run by .github/workflows/build.yml before the build. Needs REELS_TOKEN and CLAUDE_CODE_OAUTH_TOKEN.
+Run before each build, on the office PC (render_pc.py) or on GitHub (build.yml). Needs REELS_TOKEN and CLAUDE_CODE_OAUTH_TOKEN.
 """
 import json
 import os
@@ -23,8 +23,8 @@ LIMITS = {"topic": 100, "description": 5000, "script": 5000, "steps": 5000}
 def claude(prompt, name):
     """The text of the file `name` that Claude writes."""
     with tempfile.TemporaryDirectory() as tmp:
-        r = subprocess.run(["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", "Read Write",
-                            "--add-dir", EPS, "--max-turns", "20"], cwd=tmp, timeout=15 * 60,
+        r = subprocess.run(["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools", "Read Write",
+                            "--add-dir", EPS, "--max-turns", "20"], cwd=tmp, timeout=15 * 60, input=prompt,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         path = os.path.join(tmp, name)
         if r.returncode or not os.path.exists(path):

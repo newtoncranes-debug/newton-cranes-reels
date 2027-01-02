@@ -1,14 +1,11 @@
 name: Build Newton Reel
 
-# Writes the scripts for the next topics on vishalviswan.pro/newton-reels, takes the first one, makes the voiceover, has Claude write the 3D scene,
-# and hands it to the office PC as branch render/<id>. render_pc.py renders it there and pushes done/<id>; done.yml then
-# puts the preview on the site for approval. (Private repository: 2,000 free minutes a month, rendering here took 370 a reel.)
-# One reel is prepared per check, up to four in stock. GitHub renders one itself (16 machines) only when the PC was off and no finished reel is left.
+# The office PC makes the reels (render_pc.py). Once a day, after the morning posting, this looks whether a finished reel
+# is left. If not (the PC was off for days), it makes one itself: script, voice and scene here, then 16 machines render.
+# Otherwise it ends within a minute. A private repository has 2,000 free minutes a month; a reel made here costs about 1,000.
 on:
   schedule:
-    - cron: "5 */3 * * *"    # every 3 hours from 05:35 IST (GitHub often starts a little late): picks up new topics and "Build again"; every check costs at least one free minute
-  push:
-    branches: [build-now]    # "Render now" on the page while no reel was prepared (pushed by render_pc.py)
+    - cron: "35 0 * * *"   # 06:05 IST
   workflow_dispatch:
 
 concurrency:
@@ -26,25 +23,38 @@ jobs:
     outputs:
       id: ${{ steps.prepare.outputs.id }}
       folder: ${{ steps.prepare.outputs.folder }}
-      by: ${{ steps.prepare.outputs.by }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+
+      - name: Is a finished reel left?
+        id: check
+        env:
+          REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python build.py needed
+
+      - uses: actions/setup-node@v5
+        if: steps.check.outputs.need == 'yes'
+        with:
+          node-version: "22"
 
       - name: Install
+        if: steps.check.outputs.need == 'yes'
         run: |
-          pip install -q -r requirements.txt numpy scipy soundfile soxr faster-whisper
+          pip install -q numpy scipy soundfile soxr faster-whisper
           npm install -g @anthropic-ai/claude-code
 
       - name: Self-test
+        if: steps.check.outputs.need == 'yes'
         run: python -m unittest -q -b
 
       - name: Write the next scripts
+        if: steps.check.outputs.need == 'yes'
         continue-on-error: true  # a writing problem must not stop the build of what is already written
         env:
           REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
@@ -55,6 +65,7 @@ jobs:
 
       - name: Voiceover and scene
         id: prepare
+        if: steps.check.outputs.need == 'yes'
         env:
           REELS_TOKEN: ${{ secrets.REELS_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -73,48 +84,20 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python minutes.py
 
-      - name: Record how the site connection failed (if it did)
-        if: failure()
-        run: |
-          for v in 4 6; do
-            r=$(curl -$v -sS -m 20 -o /dev/null -w "HTTP %{http_code} from %{remote_ip}" https://vishalviswan.pro/newton-reels/ 2>&1 | tr '\n' ' ')
-            echo "::notice title=IPv$v from $(curl -$v -s -m 10 https://api64.ipify.org || echo '?')::$r"
-          done
-
-      - name: Hand the episode to the office PC
-        if: steps.prepare.outputs.by == 'pc'
-        env:
-          ID: ${{ steps.prepare.outputs.id }}
-          FOLDER: episodes/${{ steps.prepare.outputs.folder }}
-        run: |
-          git config user.name "reels-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -rf "$FOLDER/tools/node_modules" "$FOLDER/stills" "$FOLDER/out"
-          git checkout -q -b "render/$ID" && git add -f "$FOLDER" && git commit -q -m "${FOLDER#episodes/}"  # -f: the voice is ignored on main
-          git push -q -f origin "render/$ID"
-
-      - name: Hand the episode to GitHub's own render machines
-        if: steps.prepare.outputs.by == 'github'
+      - name: Hand the episode to the render machines
+        if: steps.prepare.outputs.id != ''
         uses: actions/upload-artifact@v4
         with:
           name: episode
           include-hidden-files: true  # keeps .entry, which ties the folder to its site entry
-          path: episodes/${{ steps.prepare.outputs.folder }}/
-          retention-days: 1
-
-      - name: Upload the episode folder if this step failed (for debugging)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: failed-build
           path: |
-            episodes/
+            episodes/${{ steps.prepare.outputs.folder }}/
             !episodes/**/node_modules/
           retention-days: 1
 
   render:
     needs: prepare
-    if: needs.prepare.outputs.by == 'github'
+    if: needs.prepare.outputs.id != ''
     uses: ./.github/workflows/render.yml
     with:
       folder: ${{ needs.prepare.outputs.folder }}
@@ -124,7 +107,7 @@ jobs:
   # so "Send the preview" is started by name
   join:
     needs: [prepare, render]
-    if: always() && needs.prepare.outputs.by == 'github'
+    if: always() && needs.prepare.outputs.id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

@@ -17,7 +17,7 @@ class Minutes(unittest.TestCase):
                 r("2027-01-06T00:00:00Z", "2027-01-06T00:30:10Z"),    # a reel: 31
                 r("2027-01-10T11:58:00Z", "2027-01-10T11:58:01Z", "Publish Reel", "in_progress")]  # running: 2 so far
         d = m.report(True, runs, {"since": "2027-01-04T00:00:00+00:00"}, NOW)
-        self.assertEqual((d["used"], d["left"], d["builds"]), (34, 1966, 1966 // 34))
+        self.assertEqual((d["used"], d["left"], d["builds"]), (34, 1966, 1))
 
     def test_starts_from_the_last_public_report_and_resets_each_month(self):
         self.assertEqual(m.report(True, [], {"private": False, "since": "", "updated": "2027-01-04T05:00:00+00:00"}, NOW)["since"], "2027-01-04T05:00:00+00:00")
@@ -30,4 +30,4 @@ class Minutes(unittest.TestCase):
         big = r("2027-01-06T00:00:00Z", "2027-01-06T01:10:00Z")
         jobs = [{"conclusion": "success", "started_at": "2027-01-06T00:10:00Z", "completed_at": "2027-01-06T01:00:00Z"}] * 16 + [{"conclusion": "skipped", "started_at": "2027-01-06T00:10:00Z", "completed_at": "2027-01-06T00:10:00Z"}]
         used, one = m.count([big], NOW.replace(day=1), NOW, lambda _: jobs)
-        self.assertEqual((used, one), (800, m.BUILD))
+        self.assertEqual((used, one), (800, 800))
